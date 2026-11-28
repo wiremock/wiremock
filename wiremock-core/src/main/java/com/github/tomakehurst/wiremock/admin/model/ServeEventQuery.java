@@ -99,6 +99,7 @@ public class ServeEventQuery {
         stubMappingId != null
             ? serveEvent ->
                 serveEvent.getWasMatched()
+                    && serveEvent.getStubMapping() != null
                     && serveEvent.getStubMapping().getId().equals(stubMappingId)
             : serveEvent -> true;
 
