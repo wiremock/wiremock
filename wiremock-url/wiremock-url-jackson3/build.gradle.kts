@@ -15,7 +15,7 @@ dependencies {
   compileOnly("org.jspecify:jspecify:1.0.1")
 
   testImplementation("tools.jackson.core:jackson-databind:3.0.0")
-  testImplementation(platform("org.junit:junit-bom:5.14.4"))
+  testImplementation(platform("org.junit:junit-bom:5.14.5"))
   testImplementation(libs.junit.jupiter.api)
   testImplementation(libs.junit.jupiter.params)
   testImplementation(libs.assertj.core)
