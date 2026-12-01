@@ -1,5 +1,5 @@
 plugins {
-    id("com.autonomousapps.build-health") version "3.20.4"
+    id("com.autonomousapps.build-health") version "3.21.0"
 }
 
 rootProject.name = "wiremock"
