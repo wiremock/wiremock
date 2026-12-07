@@ -35,6 +35,7 @@ import com.github.tomakehurst.wiremock.recording.RecordSpec;
 import com.github.tomakehurst.wiremock.recording.RecordSpecBuilder;
 import com.github.tomakehurst.wiremock.recording.RecordingStatusResult;
 import com.github.tomakehurst.wiremock.recording.SnapshotRecordResult;
+import com.github.tomakehurst.wiremock.stubbing.DerivedStubLayers;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.stubbing.StubImport;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
@@ -263,6 +264,28 @@ public class DslWrapper implements Admin, Stubbing {
   @Override
   public void removeStubMappings(List<StubMapping> stubMappings) {
     admin.removeStubMappings(stubMappings);
+  }
+
+  @Override
+  public RemoveStubMappingsResult removeStubMappingsSkippingDerived(
+      List<StubMapping> stubMappings) {
+    return admin.removeStubMappingsSkippingDerived(stubMappings);
+  }
+
+  @Override
+  public RemoveStubMappingsResult removeStubsByMetadataSkippingDerived(StringValuePattern pattern) {
+    return admin.removeStubsByMetadataSkippingDerived(pattern);
+  }
+
+  @Override
+  public RemoveStubMappingsResult removeMessageStubsByMetadataSkippingDerived(
+      StringValuePattern pattern) {
+    return admin.removeMessageStubsByMetadataSkippingDerived(pattern);
+  }
+
+  @Override
+  public DerivedStubLayers getDerivedStubLayers() {
+    return admin.getDerivedStubLayers();
   }
 
   @Override

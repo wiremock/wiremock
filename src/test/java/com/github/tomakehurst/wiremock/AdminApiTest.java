@@ -1451,7 +1451,15 @@ class AdminApiTest extends AcceptanceTestBase {
             """
                 .formatted(stub1.getId()));
     assertThat(response.statusCode(), is(200));
-    assertThat(response.content(), is(""));
+    assertThat(
+        response.content(),
+        jsonEquals(
+            // language=json
+            """
+            {
+              "skippedDerived": 0
+            }
+            """));
 
     assertThat(testClient.get("/one").statusCode(), is(404));
     assertThat(testClient.get("/two").statusCode(), is(200));
