@@ -18,17 +18,22 @@ package com.github.tomakehurst.wiremock.message;
 import com.github.tomakehurst.wiremock.common.Json;
 import com.github.tomakehurst.wiremock.matching.StringValuePattern;
 import com.github.tomakehurst.wiremock.store.MessageStubMappingStore;
+import com.github.tomakehurst.wiremock.stubbing.DerivedStubException;
+import com.github.tomakehurst.wiremock.stubbing.InMemoryDerivedStubLayers;
+import com.github.tomakehurst.wiremock.stubbing.InMemoryScenarios;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class MessageStubMappings {
 
   private final MessageStubMappingStore store;
   private final Consumer<MessageStubMapping> validator;
+  private final InMemoryDerivedStubLayers derivedStubLayers;
 
   public MessageStubMappings(MessageStubMappingStore store) {
     this(store, mapping -> {});
@@ -36,35 +41,62 @@ public class MessageStubMappings {
 
   public MessageStubMappings(
       MessageStubMappingStore store, Consumer<MessageStubMapping> validator) {
+    this(store, validator, new InMemoryDerivedStubLayers(new InMemoryScenarios()));
+  }
+
+  public MessageStubMappings(
+      MessageStubMappingStore store,
+      Consumer<MessageStubMapping> validator,
+      InMemoryDerivedStubLayers derivedStubLayers) {
     this.store = store;
     this.validator = validator;
+    this.derivedStubLayers = derivedStubLayers;
   }
 
   public void add(MessageStubMapping mapping) {
+    rejectIfDerived(mapping.getId());
     validator.accept(mapping);
     store.add(mapping);
   }
 
   public Optional<MessageStubMapping> edit(MessageStubMapping updated) {
+    rejectIfDerived(updated.getId());
     validator.accept(updated);
     return store.get(updated.getId()).map(existing -> store.replace(existing, updated));
   }
 
   public void remove(UUID id) {
+    rejectIfDerived(id);
     store.remove(id);
   }
 
+  public boolean isDerived(UUID id) {
+    return derivedStubLayers.isDerivedMessageStubMapping(id);
+  }
+
+  private void rejectIfDerived(UUID id) {
+    derivedStubLayers
+        .sourceOfMessageStubMapping(id)
+        .ifPresent(
+            source -> {
+              throw new DerivedStubException(source);
+            });
+  }
+
   public Optional<MessageStubMapping> get(UUID id) {
-    return store.get(id);
+    return store.get(id).or(() -> derivedStubLayers.getMessageStubMapping(id));
   }
 
   public List<MessageStubMapping> getAll() {
-    return store.getAll().collect(Collectors.toList());
+    return allMessageStubMappings().collect(Collectors.toList());
+  }
+
+  private Stream<MessageStubMapping> allMessageStubMappings() {
+    return Stream.concat(store.getAll(), derivedStubLayers.getMessageStubMappings().stream());
   }
 
   public List<MessageStubMapping> getAllSortedByPriority() {
-    return store
-        .getAll()
+    return allMessageStubMappings()
         .sorted(
             Comparator.comparingInt(
                 m ->
@@ -79,7 +111,7 @@ public class MessageStubMappings {
   }
 
   public int size() {
-    return (int) store.getAll().count();
+    return (int) allMessageStubMappings().count();
   }
 
   public Optional<MessageStubMapping> findMatchingStub(MessageChannel channel, Message message) {
@@ -89,8 +121,7 @@ public class MessageStubMappings {
   }
 
   public List<MessageStubMapping> findByMetadata(final StringValuePattern pattern) {
-    return store
-        .getAll()
+    return allMessageStubMappings()
         .filter(
             stubMapping -> {
               String metadataJson = Json.write(stubMapping.getMetadata());
