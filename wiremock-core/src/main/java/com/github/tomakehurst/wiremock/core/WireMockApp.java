@@ -26,6 +26,7 @@ import com.github.tomakehurst.wiremock.admin.AdminRoutes;
 import com.github.tomakehurst.wiremock.admin.LimitAndOffsetPaginator;
 import com.github.tomakehurst.wiremock.admin.model.*;
 import com.github.tomakehurst.wiremock.common.BrowserProxySettings;
+import com.github.tomakehurst.wiremock.common.Errors;
 import com.github.tomakehurst.wiremock.common.xml.Xml;
 import com.github.tomakehurst.wiremock.extension.*;
 import com.github.tomakehurst.wiremock.extension.requestfilter.RequestFilter;
@@ -91,6 +92,7 @@ public class WireMockApp implements StubServer, Admin {
 
   private final Stores stores;
   private final Scenarios scenarios;
+  private final InMemoryDerivedStubLayers derivedStubLayers;
   private final StubMappings stubMappings;
   private final StubMappings nonPersistingStubMappings;
   private final RequestJournal requestJournal;
@@ -139,13 +141,17 @@ public class WireMockApp implements StubServer, Admin {
 
     this.settingsStore = stores.getSettingsStore();
 
+    scenarios = new InMemoryScenarios(stores.getScenariosStore());
+    derivedStubLayers = new InMemoryDerivedStubLayers(scenarios);
+
     extensions =
         new Extensions(
             options.getDeclaredExtensions(),
             this,
             options,
             stores,
-            options.filesRoot().child(FILES_ROOT));
+            options.filesRoot().child(FILES_ROOT),
+            derivedStubLayers);
     extensions.load();
 
     customMatchers = extensions.ofType(RequestMatcherExtension.class);
@@ -163,7 +169,9 @@ public class WireMockApp implements StubServer, Admin {
     this.messageChannels = new MessageChannels(stores);
     this.messageStubMappings =
         new MessageStubMappings(
-            stores.getMessageStubMappingStore(), this::validateMessageStubMapping);
+            stores.getMessageStubMappingStore(),
+            this::validateMessageStubMapping,
+            derivedStubLayers);
     this.channelProviderRegistry = new ChannelProviderRegistry(stores.getChannelProviderStore());
     extensions
         .ofType(CustomChannelProviderDriver.class)
@@ -209,7 +217,6 @@ public class WireMockApp implements StubServer, Admin {
     BlobStore filesBlobStore = stores.getFilesBlobStore();
     StubMappingStore stubStore = stores.getStubStore();
 
-    scenarios = new InMemoryScenarios(stores.getScenariosStore());
     Function<MappingsSaver, StubMappings> buildStubMappings =
         mappingsSaver ->
             new StoreBackedStubMappings(
@@ -221,7 +228,8 @@ public class WireMockApp implements StubServer, Admin {
                 filesBlobStore,
                 stubLifecycleListeners,
                 serveEventListeners,
-                mappingsSaver);
+                mappingsSaver,
+                derivedStubLayers);
 
     nonPersistingStubMappings = buildStubMappings.apply(MappingsSaver.NOOP);
     stubMappings = buildStubMappings.apply(options.mappingsSaver());
@@ -410,9 +418,15 @@ public class WireMockApp implements StubServer, Admin {
   }
 
   @Override
+  public DerivedStubLayers getDerivedStubLayers() {
+    return derivedStubLayers;
+  }
+
+  @Override
   public void saveMappings() {
     List<StubMapping> allPersistent =
         stubMappings.getAll().stream()
+            .filter(stubMapping -> !derivedStubLayers.isDerivedStubMapping(stubMapping.getId()))
             .map(stubMapping -> stubMapping.transform(b -> b.setPersistent(true)))
             .toList();
     stubMappings.setAllMappings(allPersistent);
@@ -669,12 +683,18 @@ public class WireMockApp implements StubServer, Admin {
 
   @Override
   public void removeStubsByMetadata(StringValuePattern pattern) {
-    removeStubMappings(stubMappings.findByMetadata(pattern));
+    removeStubsByMetadataSkippingDerived(pattern);
+  }
+
+  @Override
+  public RemoveStubMappingsResult removeStubsByMetadataSkippingDerived(StringValuePattern pattern) {
+    return removeStubMappingsSkippingDerived(stubMappings.findByMetadata(pattern));
   }
 
   @Override
   public void importStubs(StubImport stubImport) {
     List<StubMapping> mappingsToImport = stubImport.getMappings();
+    rejectDerivedImports(mappingsToImport);
     StubImport.Options importOptions =
         getFirstNonNull(stubImport.getImportOptions(), StubImport.Options.DEFAULTS);
 
@@ -705,19 +725,51 @@ public class WireMockApp implements StubServer, Admin {
     }
   }
 
+  private void rejectDerivedImports(List<StubMapping> mappingsToImport) {
+    List<Errors.Error> errors = new ArrayList<>();
+    for (int i = 0; i < mappingsToImport.size(); i++) {
+      int index = i;
+      derivedStubLayers
+          .sourceOfStubMapping(mappingsToImport.get(i).getId())
+          .ifPresent(
+              source ->
+                  errors.add(
+                      new Errors.Error(
+                          409,
+                          new Errors.Error.Source("/mappings/" + index),
+                          DerivedStubException.TITLE,
+                          DerivedStubException.detailFor(source))));
+    }
+
+    if (!errors.isEmpty()) {
+      throw new DerivedStubException(new Errors(errors));
+    }
+  }
+
   @Override
   public void removeStubMappings(List<StubMapping> stubMappings) {
-    List<StubMapping> toRemove =
+    removeStubMappingsSkippingDerived(stubMappings);
+  }
+
+  @Override
+  public RemoveStubMappingsResult removeStubMappingsSkippingDerived(
+      List<StubMapping> stubMappings) {
+    List<StubMapping> found =
         stubMappings.stream()
             .<StubMapping>mapMulti(
                 (mapping, consumer) -> {
-                  StubMapping found = findStubMatching(mapping);
-                  if (found != null) consumer.accept(found);
+                  StubMapping match = findStubMatching(mapping);
+                  if (match != null) consumer.accept(match);
                 })
+            .toList();
+    List<StubMapping> toRemove =
+        found.stream()
+            .filter(stubMapping -> !derivedStubLayers.isDerivedStubMapping(stubMapping.getId()))
             .toList();
     if (!toRemove.isEmpty()) {
       this.stubMappings.removeMappings(toRemove);
     }
+    return new RemoveStubMappingsResult(found.size() - toRemove.size());
   }
 
   public Set<String> getLoadedExtensionNames() {
@@ -864,10 +916,22 @@ public class WireMockApp implements StubServer, Admin {
 
   @Override
   public void removeMessageStubsByMetadata(StringValuePattern pattern) {
-    List<MessageStubMapping> toRemove = messageStubMappings.findByMetadata(pattern);
-    for (MessageStubMapping stub : toRemove) {
-      messageStubMappings.remove(stub.getId());
+    removeMessageStubsByMetadataSkippingDerived(pattern);
+  }
+
+  @Override
+  public RemoveStubMappingsResult removeMessageStubsByMetadataSkippingDerived(
+      StringValuePattern pattern) {
+    List<MessageStubMapping> found = messageStubMappings.findByMetadata(pattern);
+    int skippedDerived = 0;
+    for (MessageStubMapping stub : found) {
+      if (messageStubMappings.isDerived(stub.getId())) {
+        skippedDerived++;
+      } else {
+        messageStubMappings.remove(stub.getId());
+      }
     }
+    return new RemoveStubMappingsResult(skippedDerived);
   }
 
   @Override
