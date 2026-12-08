@@ -380,7 +380,8 @@ public class WireMockHandlerDispatchingServlet extends HttpServlet {
       HttpServletResponse httpServletResponse,
       InputStream bodyStream,
       ChunkedDribbleDelay chunkedDribbleDelay) {
-    try (ServletOutputStream out = httpServletResponse.getOutputStream()) {
+    try (bodyStream;
+        ServletOutputStream out = httpServletResponse.getOutputStream()) {
       byte[] body = bodyStream.readAllBytes();
 
       if (body.length < 1) {
