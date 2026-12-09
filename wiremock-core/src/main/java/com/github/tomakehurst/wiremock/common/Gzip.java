@@ -35,9 +35,8 @@ public class Gzip {
       return new byte[0];
     }
 
-    try {
-      GZIPInputStream gzipInputStream =
-          new GZIPInputStream(new ByteArrayInputStream(gzippedContent));
+    try (GZIPInputStream gzipInputStream =
+        new GZIPInputStream(new ByteArrayInputStream(gzippedContent))) {
       return gzipInputStream.readAllBytes();
     } catch (IOException e) {
       return throwUnchecked(e, byte[].class);
