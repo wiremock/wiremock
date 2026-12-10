@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2024 Thomas Akehurst
+ * Copyright (C) 2021-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -96,6 +96,21 @@ public class MathsHelperTest extends HandlebarsHelperTestBase {
   @Test
   public void dividesTwoIntegers() throws Exception {
     assertThat(renderHelperValue(helper, 15, "/", 3), is(5));
+  }
+
+  @Test
+  public void dividesTwoIntegersWhoseQuotientIsNotWhole() throws Exception {
+    assertThat(renderHelperValue(helper, 10, "/", 4), is(2.5));
+    assertThat(renderHelperValue(helper, 1, "/", 2), is(0.5));
+    assertThat(renderHelperValue(helper, -7, "/", 2), is(-3.5));
+    assertThat(renderHelperValue(helper, 1, "/", 3), is(0.3333333333333333));
+    assertThat(renderHelperValue(helper, 2, "/", 3), is(0.6666666666666667));
+  }
+
+  @Test
+  public void dividesByADecimal() throws Exception {
+    assertThat(renderHelperValue(helper, 10, "/", 0.5), is(20));
+    assertThat(renderHelperValue(helper, 1.0, "/", 3), is(0.3333333333333333));
   }
 
   @Test

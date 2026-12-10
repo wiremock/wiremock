@@ -18,9 +18,12 @@ package com.github.tomakehurst.wiremock.extension.responsetemplating.helpers;
 import com.github.jknack.handlebars.Options;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 
 public class MathsHelper extends HandlebarsHelper<Object> {
+
+  private static final MathContext DIVISION_PRECISION = new MathContext(16, RoundingMode.HALF_UP);
 
   @Override
   public Object apply(Object context, Options options) throws IOException {
@@ -38,7 +41,7 @@ public class MathsHelper extends HandlebarsHelper<Object> {
       case "+" -> result = left.add(right);
       case "-" -> result = left.subtract(right);
       case "*", "x" -> result = left.multiply(right);
-      case "/" -> result = left.divide(right, RoundingMode.HALF_UP);
+      case "/" -> result = divide(left, right);
       case "%" -> result = left.remainder(right);
       default -> {
         return handleError(operator + " is not a valid mathematical operator");
@@ -46,6 +49,17 @@ public class MathsHelper extends HandlebarsHelper<Object> {
     }
 
     return reduceToPrimitiveNumber(result);
+  }
+
+  // Rounding to the scale of the left operand made 10 / 4 yield 3, so round to 16 digits instead
+  private static BigDecimal divide(BigDecimal left, BigDecimal right) {
+    if (right.signum() == 0) {
+      // Keeps the message of this error, which a MathContext division words differently
+      throw new ArithmeticException("/ by zero");
+    }
+    BigDecimal quotient = left.divide(right, DIVISION_PRECISION);
+    // Keeps at least the scale of the left operand, so 10 / 0.5 still yields 20 and not 2E+1
+    return quotient.scale() < left.scale() ? quotient.setScale(left.scale()) : quotient;
   }
 
   private static BigDecimal coerceToBigDecimal(Object value) {
