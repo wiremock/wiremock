@@ -658,6 +658,30 @@ public class ResponseTemplateTransformerTest {
   }
 
   @Test
+  public void extractFormValueContainingEqualsSigns() {
+    String body =
+        transform(
+            "{{{formData request.body 'form'}}}{{{form.token}}} {{{form.callback}}}",
+            "token=abc==&callback=http://localhost/cb?id=1");
+    assertThat(body, is("abc== http://localhost/cb?id=1"));
+  }
+
+  @Test
+  public void extractFormValueContainingEqualsSignsWithUrlDecoding() {
+    String body =
+        transform(
+            "{{{formData request.body 'form' urlDecode=true}}}{{{form.token}}}", "token=a%20b==");
+    assertThat(body, is("a b=="));
+  }
+
+  @Test
+  public void keepsFormFieldsWithAnEmptyValue() {
+    String body =
+        transform("{{{formData request.body 'form'}}}{{size form}} [{{{form.note}}}]", "note=&b=2");
+    assertThat(body, is("2 []"));
+  }
+
+  @Test
   public void extractSingleRegexValue() {
     String body = transform("{{regexExtract request.body '[A-Z]+'}}", "abc-DEF-123");
     assertThat(body, is("DEF"));
