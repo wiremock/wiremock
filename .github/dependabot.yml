@@ -6,6 +6,13 @@ updates:
     interval: daily
     time: "04:00"
   open-pull-requests-limit: 10
+  ignore:
+    - dependency-name: "com.github.jknack:handlebars"
+      versions: [ "4.6.0" ]
+      update-types: [ "version-update:semver-major" ]
+    - dependency-name: "com.github.jknack:handlebars-helpers"
+      versions: [ "4.6.0" ]
+      update-types: [ "version-update:semver-major" ]
 
 - package-ecosystem: gradle
   directory: "/wiremock-url"
