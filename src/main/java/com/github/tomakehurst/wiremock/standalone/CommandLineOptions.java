@@ -110,6 +110,7 @@ public class CommandLineOptions implements Options {
   private static final String USE_CHUNKED_ENCODING = "use-chunked-encoding";
   private static final String MAX_TEMPLATE_CACHE_ENTRIES = "max-template-cache-entries";
   private static final String PERMITTED_SYSTEM_KEYS = "permitted-system-keys";
+  private static final String ENABLE_TEMPLATE_ESCAPING = "enable-template-escaping";
   private static final String DISABLE_GZIP = "disable-gzip";
   private static final String DISABLE_REQUEST_LOGGING = "disable-request-logging";
   private static final String ENABLE_STUB_CORS = "enable-stub-cors";
@@ -324,6 +325,9 @@ public class CommandLineOptions implements Options {
         .withOptionalArg()
         .ofType(String.class)
         .withValuesSeparatedBy(",");
+    optionParser.accepts(
+        ENABLE_TEMPLATE_ESCAPING,
+        "HTML-escape values rendered by response templates. Only has any effect when templating is enabled. Defaults to off.");
     optionParser.accepts(DISABLE_GZIP, "Disable gzipping of request and response bodies");
     optionParser.accepts(
         DISABLE_REQUEST_LOGGING,
@@ -1045,7 +1049,7 @@ public class CommandLineOptions implements Options {
 
   @Override
   public boolean getTemplateEscapingDisabled() {
-    return true;
+    return !optionSet.has(ENABLE_TEMPLATE_ESCAPING);
   }
 
   @SuppressWarnings("unchecked")

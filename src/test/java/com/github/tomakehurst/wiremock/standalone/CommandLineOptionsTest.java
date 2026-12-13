@@ -638,6 +638,18 @@ public class CommandLineOptionsTest {
   }
 
   @Test
+  public void templateEscapingIsDisabledByDefault() {
+    CommandLineOptions options = new CommandLineOptions();
+    assertThat(options.getTemplateEscapingDisabled(), is(true));
+  }
+
+  @Test
+  public void enablesTemplateEscaping() {
+    CommandLineOptions options = new CommandLineOptions("--enable-template-escaping");
+    assertThat(options.getTemplateEscapingDisabled(), is(false));
+  }
+
+  @Test
   public void disablesGzip() {
     CommandLineOptions options = new CommandLineOptions("--disable-gzip");
     assertThat(options.getGzipDisabled(), is(true));
