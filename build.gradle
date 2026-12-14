@@ -1,6 +1,5 @@
 import org.gradle.api.publish.maven.tasks.AbstractPublishToMaven
 import org.gradle.plugins.signing.Sign
-import com.vanniktech.maven.publish.SonatypeHost
 
 buildscript {
   repositories {
@@ -17,7 +16,7 @@ plugins {
   id 'scala'
   id 'signing'
   id 'maven-publish'
-  id 'com.vanniktech.maven.publish.base' version '0.32.0'
+  id 'com.vanniktech.maven.publish.base' version '0.35.0'
   id 'idea'
   id 'eclipse'
   id 'project-report'
@@ -394,7 +393,7 @@ publishing {
 }
 
 mavenPublishing {
-  publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL, true)
+  publishToMavenCentral(true)
 }
 
 task checkReleasePreconditions {
