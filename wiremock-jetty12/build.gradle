@@ -72,6 +72,10 @@ idea {
   }
 }
 
+jacoco {
+  toolVersion = '0.8.16'
+}
+
 jar {
   archiveBaseName.set('wiremock-jetty12')
   manifest {

@@ -229,10 +229,6 @@ allprojects {
     }
   }
 
-  jacoco {
-    toolVersion = '0.8.16'
-  }
-
   jacocoTestReport {
     reports {
       xml.required = true
@@ -527,6 +523,10 @@ int getBetaVersion() {
 wrapper {
   gradleVersion = '8.14.9'
   distributionType = Wrapper.DistributionType.BIN
+}
+
+jacoco {
+  toolVersion = '0.8.16'
 }
 
 jmh {
