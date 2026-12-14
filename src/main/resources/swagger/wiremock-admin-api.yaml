@@ -545,6 +545,40 @@ paths:
                       $ref: "schemas/scenario.yaml"
           description: All scenarios
 
+  /__admin/scenarios/{name}/state:
+    parameters:
+      - description: The name of the scenario
+        in: path
+        name: name
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setScenarioState
+      summary: Set or reset the state of an individual scenario
+      description: Moves the scenario to the given state. Send an empty body to reset the scenario to its initial `Started` state.
+      tags:
+         - Scenarios
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                state:
+                  type: string
+                  description: The state to move the scenario to. Must be one of the scenario's possible states.
+            example:
+              state: state_2
+      responses:
+        '200':
+          description: Successfully set or reset the scenario state
+        '404':
+          description: Scenario not found
+        '422':
+          $ref: "#/components/responses/badRequestEntity"
+
   /__admin/scenarios/reset:
     post:
       operationId: resetAllScenarios
