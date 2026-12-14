@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -466,9 +466,7 @@ public class ProxyAcceptanceTest {
     testClient.get("/duplicate/connection-header");
     LoggedRequest lastRequest =
         getLast(target.find(getRequestedFor(urlEqualTo("/duplicate/connection-header"))));
-    assertThat(
-        lastRequest.getHeaders().getHeader("Connection").values(),
-        hasItem("keep-alive"));
+    assertThat(lastRequest.getHeaders().getHeader("Connection").values(), hasItem("keep-alive"));
   }
 
   @Test
@@ -489,6 +487,51 @@ public class ProxyAcceptanceTest {
     register200StubOnProxyAndTarget("/proxy-via");
 
     assertThat(testClient.get("/proxy-via").statusCode(), is(200));
+  }
+
+  @Test
+  void preventsProxyingToExcludedHostnameViaAForwardProxy() {
+    WireMockServer forwardProxy =
+        new WireMockServer(wireMockConfig().dynamicPort().enableBrowserProxying(true));
+    forwardProxy.start();
+    try {
+      init(
+          wireMockConfig()
+              .proxyVia(new ProxySettings("127.0.0.1", forwardProxy.port()))
+              .limitProxyTargets(NetworkAddressRules.builder().deny("localhost").build()));
+
+      register200StubOnProxyAndTarget("/proxy-via");
+
+      WireMockResponse response = testClient.get("/proxy-via");
+
+      assertThat(
+          response.content(),
+          is("The target proxy address is denied in WireMock's configuration."));
+      assertThat(targetService.getAllServeEvents(), hasSize(0));
+    } finally {
+      forwardProxy.stop();
+    }
+  }
+
+  @Test
+  void proxiesToPermittedTargetViaAForwardProxyWhenTargetRulesAreSet() {
+    WireMockServer forwardProxy =
+        new WireMockServer(wireMockConfig().dynamicPort().enableBrowserProxying(true));
+    forwardProxy.start();
+    try {
+      init(
+          wireMockConfig()
+              .proxyVia(new ProxySettings("127.0.0.1", forwardProxy.port()))
+              .limitProxyTargets(
+                  NetworkAddressRules.builder().deny("10.99.99.99").deny("*.denied").build()));
+
+      register200StubOnProxyAndTarget("/proxy-via");
+
+      assertThat(testClient.get("/proxy-via").statusCode(), is(200));
+      assertThat(targetService.getAllServeEvents(), hasSize(1));
+    } finally {
+      forwardProxy.stop();
+    }
   }
 
   @Test

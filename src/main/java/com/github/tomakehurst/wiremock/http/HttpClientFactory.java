@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -89,6 +89,10 @@ public class HttpClientFactory {
           .setConnectionReuseStrategy((request, response, context) -> false)
           .setKeepAliveStrategy((response, context) -> TimeValue.ZERO_MILLISECONDS);
     }
+
+    builder.addExecInterceptorFirst(
+        "proxied-target-network-address-rules",
+        new ProxiedTargetNetworkAddressRulesCheck(networkAddressRules, dnsResolver));
 
     if (useSystemProperties) {
       builder.useSystemProperties();
