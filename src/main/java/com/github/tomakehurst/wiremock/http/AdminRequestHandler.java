@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2023 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,8 +31,16 @@ import com.github.tomakehurst.wiremock.security.Authenticator;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import java.net.URI;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class AdminRequestHandler extends AbstractRequestHandler {
+
+  private static final Set<CaseInsensitiveKey> CREDENTIAL_HEADERS =
+      Set.of(
+          CaseInsensitiveKey.from("Authorization"),
+          CaseInsensitiveKey.from("Proxy-Authorization"),
+          CaseInsensitiveKey.from("Cookie"));
 
   private final AdminRoutes adminRoutes;
   private final Admin admin;
@@ -103,5 +111,17 @@ public class AdminRequestHandler extends AbstractRequestHandler {
 
   private static String withoutAdminRoot(String url) {
     return url.replace(ADMIN_CONTEXT_ROOT, "");
+  }
+
+  @Override
+  protected HttpHeaders loggableHeaders(Request request) {
+    return new HttpHeaders(
+        request.getHeaders().all().stream()
+            .map(
+                header ->
+                    CREDENTIAL_HEADERS.contains(header.caseInsensitiveKey())
+                        ? new HttpHeader(header.key(), "<redacted>")
+                        : header)
+            .collect(Collectors.toList()));
   }
 }

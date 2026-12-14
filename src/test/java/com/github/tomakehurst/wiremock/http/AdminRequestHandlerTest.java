@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2021 Thomas Akehurst
+ * Copyright (C) 2018-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import static com.github.tomakehurst.wiremock.testsupport.TestHttpHeader.withHeader;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.github.tomakehurst.wiremock.common.Notifier;
@@ -28,6 +29,8 @@ import java.io.UnsupportedEncodingException;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class AdminRequestHandlerTest {
 
@@ -66,5 +69,16 @@ public class AdminRequestHandlerTest {
     verify(notifier).info(contains("Admin request received:\n127.0.0.1 - POST /mappings\n"));
     verify(notifier).info(contains(postHeaderABCName + ": [" + postHeaderABCValue + "]\n"));
     verify(notifier).info(contains(postBody));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Authorization", "Proxy-Authorization", "Cookie"})
+  void redactsCredentialHeaderValuesWhenLoggingRequest(String credentialHeader) {
+    WireMockTestClient client = new WireMockTestClient(wm.getPort());
+
+    client.get("/__admin/mappings", withHeader(credentialHeader, "s3cr3t-credential"));
+
+    verify(notifier).info(contains(credentialHeader + ": [<redacted>]\n"));
+    verify(notifier, never()).info(contains("s3cr3t-credential"));
   }
 }
