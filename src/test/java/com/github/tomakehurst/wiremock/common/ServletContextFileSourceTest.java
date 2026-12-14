@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2012-2024 Thomas Akehurst
+ * Copyright (C) 2012-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,17 +19,21 @@ import static com.github.tomakehurst.wiremock.testsupport.TestFiles.filePath;
 import static com.github.tomakehurst.wiremock.testsupport.WireMatchers.fileNamed;
 import static com.github.tomakehurst.wiremock.testsupport.WireMatchers.hasExactlyIgnoringOrder;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.github.tomakehurst.wiremock.security.NotAuthorisedException;
 import jakarta.servlet.*;
 import jakarta.servlet.ServletRegistration.Dynamic;
 import jakarta.servlet.descriptor.JspConfigDescriptor;
 import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.file.Path;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class ServletContextFileSourceTest {
 
@@ -64,6 +68,22 @@ public class ServletContextFileSourceTest {
     assertThrows(
         UnsupportedOperationException.class,
         () -> fileSource.writeTextFile("filename", "filecontents"));
+  }
+
+  @Test
+  public void refusesToCreateChildSourceForRelativePathOutsideRoot() {
+    assertThrows(NotAuthorisedException.class, () -> fileSource.child("../anothersubdir"));
+  }
+
+  @Test
+  public void refusesToCreateChildSourceForAbsolutePathOutsideRoot(@TempDir Path tempDir) {
+    assertThrows(
+        NotAuthorisedException.class, () -> fileSource.child(tempDir.toAbsolutePath().toString()));
+  }
+
+  @Test
+  public void createsChildSourceForSubdirectoryUnderRoot() {
+    assertDoesNotThrow(() -> fileSource.child("subdir"));
   }
 
   private static class MockServletContext implements ServletContext {
