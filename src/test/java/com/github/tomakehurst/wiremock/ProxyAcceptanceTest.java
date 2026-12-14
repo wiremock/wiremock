@@ -743,13 +743,19 @@ public class ProxyAcceptanceTest {
     assertThat(testClient.get("/").statusCode(), is(500));
   }
 
-  @Test
-  void preventsProxyingToExcludedHostnames() {
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://noway.wiremock.org",
+        "http://NOWAY.WIREMOCK.ORG",
+        "http://noway.wiremock.org."
+      })
+  void preventsProxyingToExcludedHostnames(String excludedTarget) {
     init(
         wireMockConfig()
             .limitProxyTargets(NetworkAddressRules.builder().deny("*.wiremock.org").build()));
 
-    proxy.register(proxyAllTo("http://noway.wiremock.org"));
+    proxy.register(proxyAllTo(excludedTarget));
     assertThat(
         testClient.get("/").content(),
         is("The target proxy address is denied in WireMock's configuration."));
