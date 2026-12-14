@@ -16,13 +16,11 @@
 package com.github.tomakehurst.wiremock.common;
 
 import static com.github.tomakehurst.wiremock.common.NetworkAddressRange.ALL_RANGES;
-import static java.util.Collections.emptySet;
 
 import java.util.HashSet;
 import java.util.Set;
 
-public interface NetworkAddressRules {
-  NetworkAddressRules ALLOW_ALL = new DefaultNetworkAddressRules(ALL_RANGES, emptySet());
+public non-sealed interface NetworkAddressRules extends NetworkAddressRulesConstants {
 
   static Builder builder() {
     return new Builder();
