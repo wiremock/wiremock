@@ -119,13 +119,17 @@ public abstract class AbstractRequestHandler implements RequestHandler, RequestE
     }
 
     sb.append("\n\n");
-    sb.append(request.getHeaders());
+    sb.append(loggableHeaders(request));
 
     if (request.getBody() != null) {
       sb.append(request.getBodyAsString()).append("\n");
     }
 
     return sb.toString();
+  }
+
+  protected HttpHeaders loggableHeaders(Request request) {
+    return request.getHeaders();
   }
 
   protected boolean logRequests() {

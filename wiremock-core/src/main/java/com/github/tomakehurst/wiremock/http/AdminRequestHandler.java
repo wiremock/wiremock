@@ -31,9 +31,17 @@ import com.github.tomakehurst.wiremock.extension.requestfilter.RequestFilterV2;
 import com.github.tomakehurst.wiremock.security.Authenticator;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.wiremock.url.Path;
 
 public class AdminRequestHandler extends AbstractRequestHandler {
+
+  private static final Set<CaseInsensitiveKey> CREDENTIAL_HEADERS =
+      Set.of(
+          CaseInsensitiveKey.from("Authorization"),
+          CaseInsensitiveKey.from("Proxy-Authorization"),
+          CaseInsensitiveKey.from("Cookie"));
 
   private final AdminRoutes adminRoutes;
   private final Admin admin;
@@ -114,5 +122,17 @@ public class AdminRequestHandler extends AbstractRequestHandler {
         url.getSegments().stream()
             .filter(segment -> !segment.equals(ADMIN_CONTEXT_ROOT_SEGMENT))
             .toList());
+  }
+
+  @Override
+  protected HttpHeaders loggableHeaders(Request request) {
+    return new HttpHeaders(
+        request.getHeaders().all().stream()
+            .map(
+                header ->
+                    CREDENTIAL_HEADERS.contains(header.caseInsensitiveKey())
+                        ? new HttpHeader(header.key(), "<redacted>")
+                        : header)
+            .collect(Collectors.toList()));
   }
 }
