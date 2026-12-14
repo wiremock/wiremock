@@ -231,4 +231,54 @@ public class SingleRootFileSourceTest {
           fileSource.getBinaryFileNamed("non-existent-file").getStream();
         });
   }
+
+  @Test
+  void childThrowsExceptionWhenGivenRelativePathNotUnderRoot() {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH + "/subdir");
+
+    assertThrows(NotAuthorisedException.class, () -> fileSource.child("../anothersubdir"));
+  }
+
+  @Test
+  void childThrowsExceptionWhenGivenAbsolutePathNotUnderRoot(@TempDir Path tempDir) {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH);
+
+    assertThrows(
+        NotAuthorisedException.class, () -> fileSource.child(tempDir.toAbsolutePath().toString()));
+  }
+
+  @Test
+  void childReadsFilesFromSubdirectoryUnderRoot() {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH);
+
+    FileSource child = fileSource.child("subdir");
+
+    assertThat(child.getTextFileNamed("deepfile.json").readContents().length > 0, is(true));
+  }
+
+  @Test
+  void fileExistsThrowsExceptionWhenGivenRelativePathNotUnderRoot() {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH + "/subdir");
+
+    assertThrows(NotAuthorisedException.class, () -> fileSource.fileExists("../one"));
+  }
+
+  @Test
+  void fileExistsThrowsExceptionWhenGivenAbsolutePathNotUnderRoot(@TempDir Path tempDir)
+      throws Exception {
+    Path outside = Files.createFile(tempDir.resolve("outside.txt"));
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH);
+
+    assertThrows(
+        NotAuthorisedException.class,
+        () -> fileSource.fileExists(outside.toAbsolutePath().toString()));
+  }
+
+  @Test
+  void fileExistsReportsFilesUnderRoot() {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH);
+
+    assertTrue(fileSource.fileExists("subdir/deepfile.json"));
+    assertFalse(fileSource.fileExists("subdir/not-there.json"));
+  }
 }
