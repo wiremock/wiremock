@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2014-2023 Thomas Akehurst
+ * Copyright (C) 2014-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,9 +23,11 @@ import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.github.tomakehurst.wiremock.security.NotAuthorisedException;
 import java.io.File;
 import java.net.*;
 import java.util.List;
@@ -115,12 +117,62 @@ public class ClasspathFileSourceTest {
   }
 
   @Test
+  public void refusesToReadBinaryFileOutsideRootOnFileSystem() {
+    classpathFileSource = new ClasspathFileSource("filesource/subdir");
+
+    assertThrows(
+        NotAuthorisedException.class, () -> classpathFileSource.getBinaryFileNamed("../one"));
+  }
+
+  @Test
+  public void refusesToReadTextFileOutsideRootOnFileSystem() {
+    classpathFileSource = new ClasspathFileSource("filesource/subdir");
+
+    assertThrows(
+        NotAuthorisedException.class,
+        () -> classpathFileSource.getTextFileNamed("../anothersubdir/six"));
+  }
+
+  @Test
+  public void refusesToReadFileFromSiblingDirectorySharingRootNamePrefix() {
+    classpathFileSource = new ClasspathFileSource("classpath-filesource/mappings");
+
+    assertThrows(
+        NotAuthorisedException.class,
+        () -> classpathFileSource.getBinaryFileNamed("../mappings-other/test.json"));
+  }
+
+  @Test
+  public void readsFileFromFileSystemWhenParentSegmentsStayWithinRoot() {
+    initForFileSystem();
+
+    BinaryFile binaryFile =
+        classpathFileSource.getBinaryFileNamed("subdir/../subdir/deepfile.json");
+
+    assertThat("Expected a non zero length file", binaryFile.readContents().length, greaterThan(0));
+  }
+
+  @Test
   public void createsChildSource() {
     initForFileSystem();
 
     FileSource child = classpathFileSource.child("subdir");
 
     assertThat(child.getPath(), is("filesource/subdir"));
+  }
+
+  @Test
+  public void refusesToCreateChildSourceOutsideRootOnFileSystem() {
+    classpathFileSource = new ClasspathFileSource("filesource/subdir");
+
+    assertThrows(NotAuthorisedException.class, () -> classpathFileSource.child("../anothersubdir"));
+  }
+
+  @Test
+  public void refusesToCreateChildSourceOutsideRootInJar() {
+    initForJar();
+
+    assertThrows(NotAuthorisedException.class, () -> classpathFileSource.child("../../.."));
   }
 
   @Test

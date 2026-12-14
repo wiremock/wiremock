@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -219,5 +219,29 @@ public class SingleRootFileSourceTest {
           String badPath = new File(EXIST_FILES_ROOT_PATH, "../illegal.file").getCanonicalPath();
           fileSource.getTextFileNamed(badPath);
         });
+  }
+
+  @Test
+  void childThrowsExceptionWhenGivenRelativePathNotUnderRoot() {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH + "/subdir");
+
+    assertThrows(NotAuthorisedException.class, () -> fileSource.child("../anothersubdir"));
+  }
+
+  @Test
+  void childThrowsExceptionWhenGivenAbsolutePathNotUnderRoot(@TempDir Path tempDir) {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH);
+
+    assertThrows(
+        NotAuthorisedException.class, () -> fileSource.child(tempDir.toAbsolutePath().toString()));
+  }
+
+  @Test
+  void childReadsFilesFromSubdirectoryUnderRoot() {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH);
+
+    FileSource child = fileSource.child("subdir");
+
+    assertThat(child.getTextFileNamed("deepfile.json").readContents().length > 0, is(true));
   }
 }
