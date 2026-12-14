@@ -27,9 +27,14 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class SingleRootFileSourceTest {
 
@@ -243,5 +248,25 @@ public class SingleRootFileSourceTest {
     FileSource child = fileSource.child("subdir");
 
     assertThat(child.getTextFileNamed("deepfile.json").readContents().length > 0, is(true));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"\\\\192.0.2.1\\share\\file.txt", "//192.0.2.1/share/file.txt"})
+  @EnabledOnOs(
+      value = OS.WINDOWS,
+      disabledReason =
+          "UNC paths only refer to remote hosts on Windows, where resolving one "
+              + "makes an outbound SMB connection")
+  void rejectsUncPathWithoutContactingTheRemoteHost(String uncPath) {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH);
+
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(2),
+        () ->
+            assertThrows(
+                NotAuthorisedException.class, () -> fileSource.getBinaryFileNamed(uncPath)),
+        "Rejecting "
+            + uncPath
+            + " took long enough to suggest the unroutable host was contacted first");
   }
 }
