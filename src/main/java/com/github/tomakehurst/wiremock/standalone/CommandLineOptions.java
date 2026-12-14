@@ -53,6 +53,7 @@ import java.util.*;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import joptsimple.OptionParser;
 import joptsimple.OptionSet;
 import org.wiremock.url.AbsoluteUrl;
@@ -974,16 +975,20 @@ public class CommandLineOptions implements Options {
   public NetworkAddressRules getProxyTargetRules() {
     NetworkAddressRules.Builder builder = NetworkAddressRules.builder();
     if (optionSet.has(ALLOW_PROXY_TARGETS)) {
-      Arrays.stream(((String) optionSet.valueOf(ALLOW_PROXY_TARGETS)).split(","))
-          .forEach(builder::allow);
+      proxyTargetsFrom(ALLOW_PROXY_TARGETS).forEach(builder::allow);
     }
 
     if (optionSet.has(DENY_PROXY_TARGETS)) {
-      Arrays.stream(((String) optionSet.valueOf(DENY_PROXY_TARGETS)).split(","))
-          .forEach(builder::deny);
+      proxyTargetsFrom(DENY_PROXY_TARGETS).forEach(builder::deny);
     }
 
     return builder.build();
+  }
+
+  private Stream<String> proxyTargetsFrom(String option) {
+    return Arrays.stream(((String) optionSet.valueOf(option)).split(","))
+        .map(String::trim)
+        .filter(target -> !target.isEmpty());
   }
 
   @SuppressWarnings("unchecked")

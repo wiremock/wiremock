@@ -863,6 +863,23 @@ public class CommandLineOptionsTest {
   }
 
   @Test
+  void proxyTargetRulesIgnoreWhitespaceAroundListEntries() {
+    CommandLineOptions options =
+        new CommandLineOptions(
+            "--allow-proxy-targets", " 192.168.1.1 , 10.1.1.1-10.2.2.2",
+            "--deny-proxy-targets", "192.168.56.1, 10.1.9.9 ,\t*host");
+
+    NetworkAddressRules proxyTargetRules = options.getProxyTargetRules();
+
+    assertThat(
+        "192.168.1.1 should be allowed", proxyTargetRules.isAllowed("192.168.1.1"), is(true));
+    assertThat("10.1.2.3 should be allowed", proxyTargetRules.isAllowed("10.1.2.3"), is(true));
+
+    assertThat("10.1.9.9 should be denied", proxyTargetRules.isAllowed("10.1.9.9"), is(false));
+    assertThat("localhost should be denied", proxyTargetRules.isAllowed("localhost"), is(false));
+  }
+
+  @Test
   void proxyTimeout() {
     CommandLineOptions options = new CommandLineOptions("--proxy-timeout", "5000");
 
