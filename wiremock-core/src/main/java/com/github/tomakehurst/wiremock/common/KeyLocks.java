@@ -41,11 +41,14 @@ public class KeyLocks {
   }
 
   private void unlock(String key) {
-    LockWrapper lockWrapper = locks.get(key);
-    lockWrapper.lock.unlock();
-    if (lockWrapper.removeThreadFromQueue() == 0) {
-      locks.remove(key, lockWrapper);
-    }
+    // Decrement and remove in one atomic step, so that a thread queuing for this key in lock()
+    // can never get a wrapper that is removed from the map after it has been handed out.
+    locks.computeIfPresent(
+        key,
+        (k, lockWrapper) -> {
+          lockWrapper.lock.unlock();
+          return lockWrapper.removeThreadFromQueue() == 0 ? null : lockWrapper;
+        });
   }
 
   private static class LockWrapper {
