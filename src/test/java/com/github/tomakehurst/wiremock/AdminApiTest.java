@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2025 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,7 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.github.tomakehurst.wiremock.common.Errors;
 import com.github.tomakehurst.wiremock.common.FileSource;
 import com.github.tomakehurst.wiremock.common.Json;
@@ -55,6 +56,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -836,6 +838,22 @@ class AdminApiTest extends AcceptanceTestBase {
     WireMockResponse response = testClient.get("/__admin/docs/swagger");
     assertThat(response.statusCode(), is(200));
     assertThat(response.content(), containsString("\"openapi\": \"3.0.0\""));
+    assertThat(response.content(), containsString("\"/__admin/scenarios/{name}/state\""));
+    assertThat(response.content(), containsString("\"setScenarioState\""));
+  }
+
+  @Test
+  void servedSwaggerSpecHasNoUnresolvedInternalRefs() {
+    JsonNode spec = Json.node(testClient.get("/__admin/docs/swagger").content());
+
+    List<String> unresolvedRefs =
+        spec.findValuesAsText("$ref").stream()
+            .filter(ref -> ref.startsWith("#/"))
+            .distinct()
+            .filter(ref -> spec.at(ref.substring(1)).isMissingNode())
+            .collect(Collectors.toList());
+
+    assertThat(unresolvedRefs, is(empty()));
   }
 
   @Test
