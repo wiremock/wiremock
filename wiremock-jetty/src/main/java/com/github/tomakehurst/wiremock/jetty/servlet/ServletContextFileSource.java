@@ -43,6 +43,7 @@ public class ServletContextFileSource extends AbstractFileSource {
 
   @Override
   public FileSource child(String subDirectoryName) {
+    assertFilePathIsUnderRoot(subDirectoryName);
     return new ServletContextFileSource(servletContext, rootPath + '/' + subDirectoryName);
   }
 

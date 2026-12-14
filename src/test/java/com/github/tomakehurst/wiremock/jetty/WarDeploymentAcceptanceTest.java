@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2012-2025 Thomas Akehurst
+ * Copyright (C) 2012-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ import static java.net.HttpURLConnection.HTTP_OK;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.github.tomakehurst.wiremock.client.VerificationException;
@@ -93,6 +94,50 @@ public class WarDeploymentAcceptanceTest {
             .willReturn(aResponse().withStatus(HTTP_OK).withBody("War stub OK")));
 
     assertThat(testClient.get("/wiremock/war/stub").content(), is("War stub OK"));
+  }
+
+  @Test
+  public void servesBodyFromDataStoreUnderFileSourceRoot() {
+    stubWithDataStoreBody("/war/data-store/inside", "__files", "mytest.json");
+
+    WireMockResponse response = testClient.get("/wiremock/war/data-store/inside");
+
+    assertThat(response.statusCode(), is(200));
+    assertThat(response.content(), containsString("YES"));
+  }
+
+  @Test
+  public void refusesToServeBodyFromDataStoreOutsideFileSourceRoot() {
+    stubWithDataStoreBody("/war/data-store/outside", "..", "web.xml");
+
+    WireMockResponse response = testClient.get("/wiremock/war/data-store/outside");
+
+    assertThat(response.statusCode(), is(500));
+    assertThat(response.content(), not(containsString("<web-app")));
+  }
+
+  private void stubWithDataStoreBody(String url, String dataStore, String dataRef) {
+    WireMockResponse response =
+        testClient.postJson(
+            "/wiremock/__admin/mappings",
+            // language=json
+            """
+            {
+              "request": {
+                "method": "GET",
+                "urlPath": "%s"
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "dataStore": "%s",
+                  "dataRef": "%s"
+                }
+              }
+            }
+            """
+                .formatted(url, dataStore, dataRef));
+    assertThat(response.statusCode(), is(201));
   }
 
   @Test
