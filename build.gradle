@@ -229,6 +229,10 @@ allprojects {
     }
   }
 
+  jacoco {
+    toolVersion = '0.8.16'
+  }
+
   jacocoTestReport {
     reports {
       xml.required = true
