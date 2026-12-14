@@ -14,17 +14,17 @@ dependencies {
 
   implementation(project(":wiremock-url:wiremock-string-parser"))
 
-  compileOnly("org.jspecify:jspecify:1.0.0")
+  compileOnly("org.jspecify:jspecify:1.0.1")
 
   testImplementation("com.fasterxml.jackson.core:jackson-core:2.5.0")
   testImplementation("com.fasterxml.jackson.core:jackson-databind:2.5.0")
   testImplementation("com.fasterxml.jackson.core:jackson-annotations:2.5.0")
-  testImplementation(platform("org.junit:junit-bom:5.14.4"))
+  testImplementation(platform("org.junit:junit-bom:5.14.5"))
   testImplementation(libs.junit.jupiter.api)
   testImplementation(libs.junit.jupiter.params)
   testImplementation(libs.assertj.core)
 
-  testImplementation("io.github.classgraph:classgraph:4.8.184")
+  testImplementation("io.github.classgraph:classgraph:5.0.3")
 
   testRuntimeOnly(libs.junit.jupiter)
   testRuntimeOnly(libs.junit.platform.launcher)

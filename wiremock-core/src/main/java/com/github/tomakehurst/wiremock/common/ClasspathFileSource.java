@@ -21,9 +21,13 @@ import static com.github.tomakehurst.wiremock.common.ResourceUtil.getResourceURI
 import static java.util.Arrays.asList;
 
 import com.github.tomakehurst.wiremock.admin.NotFoundException;
+import com.github.tomakehurst.wiremock.security.NotAuthorisedException;
 import java.io.File;
+import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
@@ -92,7 +96,7 @@ public class ClasspathFileSource implements FileSource {
   @Override
   public BinaryFile getBinaryFileNamed(final String name) {
     if (isFileSystem()) {
-      return new BinaryFile(new File(rootDirectory, name).toURI());
+      return new BinaryFile(fileUnderRoot(name).toURI());
     }
 
     return getZipEntryUri(name)
@@ -104,13 +108,41 @@ public class ClasspathFileSource implements FileSource {
   @Override
   public TextFile getTextFileNamed(String name) {
     if (isFileSystem()) {
-      return new TextFile(new File(rootDirectory, name).toURI());
+      return new TextFile(fileUnderRoot(name).toURI());
     }
 
     return getZipEntryUri(name)
         .map(TextFile::new)
         .orElseThrow(
             () -> new NotFoundException("File " + name + " not found on classpath in " + path));
+  }
+
+  private File fileUnderRoot(String name) {
+    File file = new File(rootDirectory, name);
+    try {
+      File canonicalRoot = rootDirectory.getCanonicalFile();
+      if (!file.getCanonicalFile().toPath().startsWith(canonicalRoot.toPath())) {
+        throw new NotAuthorisedException(
+            "Access to file " + name + " is not permitted. Your file must be in " + path);
+      }
+    } catch (IOException ioe) {
+      throw new NotAuthorisedException("File " + name + " cannot be accessed", ioe);
+    }
+
+    return file;
+  }
+
+  private void assertChildIsUnderRoot(String subDirectoryName) {
+    if (isFileSystem()) {
+      fileUnderRoot(subDirectoryName);
+      return;
+    }
+
+    Path rootPath = Paths.get(path).normalize();
+    if (!rootPath.resolve(subDirectoryName).normalize().startsWith(rootPath)) {
+      throw new NotAuthorisedException(
+          "Access to " + subDirectoryName + " is not permitted. It must be in " + path);
+    }
   }
 
   private Optional<URI> getZipEntryUri(final String name) {
@@ -131,6 +163,7 @@ public class ClasspathFileSource implements FileSource {
 
   @Override
   public FileSource child(String subDirectoryName) {
+    assertChildIsUnderRoot(subDirectoryName);
     return new ClasspathFileSource(classLoader, path + "/" + subDirectoryName);
   }
 

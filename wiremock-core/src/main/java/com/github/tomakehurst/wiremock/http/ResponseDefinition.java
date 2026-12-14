@@ -43,6 +43,7 @@ import com.github.tomakehurst.wiremock.common.entity.Format;
 import com.github.tomakehurst.wiremock.common.entity.JsonEntityDefinition;
 import com.github.tomakehurst.wiremock.extension.Extension;
 import com.github.tomakehurst.wiremock.extension.Parameters;
+import com.github.tomakehurst.wiremock.message.ChannelType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -77,6 +78,7 @@ public class ResponseDefinition {
 
   private final @Nullable AbsoluteUrl browserProxyUrl;
   private final Boolean wasConfigured;
+  private final @Nullable ChannelType openChannelOfType;
 
   @JsonCreator
   public ResponseDefinition(
@@ -97,7 +99,8 @@ public class ResponseDefinition {
       @JsonProperty("fault") Fault fault,
       @JsonProperty("transformers") List<String> transformers,
       @JsonProperty("transformerParameters") Parameters transformerParameters,
-      @JsonProperty("fromConfiguredStub") Boolean wasConfigured) {
+      @JsonProperty("fromConfiguredStub") Boolean wasConfigured,
+      @JsonProperty("openChannelOfType") @Nullable ChannelType openChannelOfType) {
     this(
         status,
         statusMessage,
@@ -114,7 +117,8 @@ public class ResponseDefinition {
         transformers,
         transformerParameters,
         null,
-        wasConfigured);
+        wasConfigured,
+        openChannelOfType);
   }
 
   private static EntityDefinition resolveBody(
@@ -147,7 +151,8 @@ public class ResponseDefinition {
       List<String> transformers,
       Parameters transformerParameters,
       @Nullable AbsoluteUrl browserProxyUrl,
-      Boolean wasConfigured) {
+      Boolean wasConfigured,
+      @Nullable ChannelType openChannelOfType) {
     this.status = status > 0 ? status : 200;
     this.statusMessage = statusMessage;
 
@@ -171,6 +176,7 @@ public class ResponseDefinition {
         transformerParameters != null ? transformerParameters : Parameters.empty();
     this.browserProxyUrl = browserProxyUrl;
     this.wasConfigured = wasConfigured == null || wasConfigured;
+    this.openChannelOfType = openChannelOfType;
   }
 
   public static ResponseDefinition notFound() {
@@ -269,7 +275,8 @@ public class ResponseDefinition {
         this.transformers,
         this.transformerParameters,
         this.browserProxyUrl,
-        this.wasConfigured);
+        this.wasConfigured,
+        this.openChannelOfType);
   }
 
   public ResponseDefinition transform(Consumer<Builder> transformer) {
@@ -408,6 +415,10 @@ public class ResponseDefinition {
     return browserProxyUrl;
   }
 
+  public @Nullable ChannelType getOpenChannelOfType() {
+    return openChannelOfType;
+  }
+
   public Fault getFault() {
     return fault;
   }
@@ -448,7 +459,8 @@ public class ResponseDefinition {
         && Objects.equals(transformers, that.transformers)
         && Objects.equals(transformerParameters, that.transformerParameters)
         && Objects.equals(browserProxyUrl, that.browserProxyUrl)
-        && Objects.equals(wasConfigured, that.wasConfigured);
+        && Objects.equals(wasConfigured, that.wasConfigured)
+        && Objects.equals(openChannelOfType, that.openChannelOfType);
   }
 
   @Override
@@ -469,7 +481,8 @@ public class ResponseDefinition {
         transformers,
         transformerParameters,
         browserProxyUrl,
-        wasConfigured);
+        wasConfigured,
+        openChannelOfType);
   }
 
   @Override
@@ -497,6 +510,7 @@ public class ResponseDefinition {
     private @Nullable AbsoluteUrl browserProxyUrl;
     private Boolean wasConfigured = true;
     private Request originalRequest;
+    private @Nullable ChannelType openChannelOfType;
 
     public Builder() {}
 
@@ -517,6 +531,7 @@ public class ResponseDefinition {
       this.transformerParameters = original.transformerParameters;
       this.browserProxyUrl = original.browserProxyUrl;
       this.wasConfigured = original.wasConfigured;
+      this.openChannelOfType = original.openChannelOfType;
     }
 
     public int getStatus() {
@@ -736,12 +751,20 @@ public class ResponseDefinition {
       return this;
     }
 
+    public Builder setOpenChannelOfType(@Nullable ChannelType openChannelOfType) {
+      this.openChannelOfType = openChannelOfType;
+      return this;
+    }
+
     public Builder setOriginalRequest(Request originalRequest) {
       this.originalRequest = originalRequest;
       return this;
     }
 
     public ResponseDefinition build() {
+      if (openChannelOfType != null) {
+        validateOpenChannel(openChannelOfType);
+      }
       return new ResponseDefinition(
           status,
           statusMessage,
@@ -758,7 +781,33 @@ public class ResponseDefinition {
           transformers,
           transformerParameters,
           browserProxyUrl,
-          wasConfigured);
+          wasConfigured,
+          openChannelOfType);
+    }
+
+    private void validateOpenChannel(ChannelType channelType) {
+      String channelName = channelType.getName();
+      if (!channelType.isRequestInitiated()) {
+        throw new IllegalStateException(
+            "Cannot open a channel of type "
+                + channelName
+                + " from a response. Only request-initiated channel types ("
+                + ChannelType.WEBSOCKET.getName()
+                + ", "
+                + ChannelType.SSE.getName()
+                + ") can be opened");
+      }
+      if (!(body instanceof EmptyEntityDefinition)) {
+        throw new IllegalStateException(
+            "Cannot set a response body when opening a " + channelName + " channel");
+      }
+      if (proxyBaseUrl != null || browserProxyUrl != null) {
+        throw new IllegalStateException("Cannot proxy when opening a " + channelName + " channel");
+      }
+      if (fault != null) {
+        throw new IllegalStateException(
+            "Cannot return a fault when opening a " + channelName + " channel");
+      }
     }
   }
 }

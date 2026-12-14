@@ -1,6 +1,9 @@
+import net.ltgt.gradle.errorprone.errorprone
+
 plugins {
     id("wiremock.common-conventions")
     alias(libs.plugins.japicmp)
+    alias(libs.plugins.jmh)
 }
 
 apply(from = "buildSchema.gradle")
@@ -46,6 +49,9 @@ dependencies {
     implementation(libs.xmlunit.placeholders)
     compileOnly(libs.errorprone.annotations)
 
+    // nashorn-core (via handlebars) and accessors-smart (via json-path) pull in vulnerable asm versions
+    implementation(platform(libs.asm.bom))
+
     modules {
         module("org.apache.logging.log4j:log4j-core") {
             replacedBy("org.apache.logging.log4j:log4j-to-slf4j")
@@ -66,21 +72,46 @@ dependencies {
 
     constraints {
         implementation(libs.json.smart)
-        constraints {
-            implementation("org.apache.commons:commons-lang3:3.20.0") {
-                because(
-                    """
-                    ✗ Uncontrolled Recursion [https://www.cve.org/CVERecord?id=CVE-2025-48924] in org.apache.commons:commons-lang3@3.12.0
-                    This issue was fixed in versions: 3.18.0
-                    """.trimIndent()
-                )
-            }
+        implementation("org.apache.commons:commons-lang3:3.22.0") {
+            because(
+                """
+                ✗ Uncontrolled Recursion [https://www.cve.org/CVERecord?id=CVE-2025-48924] in org.apache.commons:commons-lang3@3.12.0
+                This issue was fixed in versions: 3.18.0
+                """.trimIndent()
+            )
         }
     }
 }
 
 tasks.jar {
     archiveBaseName.set("wiremock-core")
+}
+
+dependencies {
+    jmh(libs.jmh.core)
+    jmh(libs.jmh.generator.annprocess)
+}
+
+jmh {
+    includes.add(".*Benchmark.*")
+    resultFormat.set("JSON")
+}
+
+// Exposes the raw JMH command line, e.g.
+// ./gradlew :wiremock-core:jmhRun --args="ScenarioMatchingBenchmark -t 4 -rf json -rff out.json"
+tasks.register<JavaExec>("jmhRun") {
+    dependsOn("jmhCompileGeneratedClasses")
+    mainClass.set("org.openjdk.jmh.Main")
+    classpath = files(
+        layout.buildDirectory.dir("jmh-generated-classes"),
+        layout.buildDirectory.dir("jmh-generated-resources"),
+        sourceSets["jmh"].runtimeClasspath,
+    )
+}
+
+// Benchmarks are throwaway measurement code, not published API
+tasks.named<JavaCompile>("compileJmhJava") {
+    options.errorprone.enabled = false
 }
 
 publishing {

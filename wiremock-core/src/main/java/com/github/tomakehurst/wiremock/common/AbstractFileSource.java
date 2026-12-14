@@ -122,6 +122,7 @@ public abstract class AbstractFileSource implements FileSource {
 
   @Override
   public boolean fileExists(String name) {
+    assertFilePathIsUnderRoot(name);
     return getFile(name).exists();
   }
 
@@ -157,7 +158,7 @@ public abstract class AbstractFileSource implements FileSource {
     }
   }
 
-  private void assertFilePathIsUnderRoot(String path) {
+  protected void assertFilePathIsUnderRoot(String path) {
     try {
       String rootPath = rootDirectory.getCanonicalPath();
 

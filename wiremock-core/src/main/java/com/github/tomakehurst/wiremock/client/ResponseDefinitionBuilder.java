@@ -24,6 +24,7 @@ import com.github.tomakehurst.wiremock.common.Json;
 import com.github.tomakehurst.wiremock.common.entity.EntityDefinition;
 import com.github.tomakehurst.wiremock.extension.Parameters;
 import com.github.tomakehurst.wiremock.http.*;
+import com.github.tomakehurst.wiremock.message.ChannelType;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 import org.wiremock.annotations.PublishedAPI;
@@ -157,7 +158,7 @@ public class ResponseDefinitionBuilder {
   }
 
   public ResponseDefinitionBuilder withTransformerParameter(String name, Object value) {
-    return withTransformerParameters(Map.of(name, value));
+    return withTransformerParameters(Collections.singletonMap(name, value));
   }
 
   public ResponseDefinitionBuilder withTransformer(
@@ -217,6 +218,19 @@ public class ResponseDefinitionBuilder {
   public ResponseDefinitionBuilder withStatusMessage(String message) {
     builder.setStatusMessage(message);
     return this;
+  }
+
+  public ResponseDefinitionBuilder openChannelOfType(ChannelType channelType) {
+    builder.setOpenChannelOfType(channelType);
+    return this;
+  }
+
+  public ResponseDefinitionBuilder openWebsocketChannel() {
+    return openChannelOfType(ChannelType.WEBSOCKET);
+  }
+
+  public ResponseDefinitionBuilder openSseChannel() {
+    return openChannelOfType(ChannelType.SSE);
   }
 
   public static class ProxyResponseDefinitionBuilder extends ResponseDefinitionBuilder {

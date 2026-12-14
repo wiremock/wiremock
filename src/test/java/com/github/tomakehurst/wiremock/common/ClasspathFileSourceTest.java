@@ -24,9 +24,11 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.github.tomakehurst.wiremock.security.NotAuthorisedException;
 import java.io.File;
 import java.net.*;
 import java.util.List;
@@ -114,12 +116,62 @@ class ClasspathFileSourceTest {
   }
 
   @Test
+  void refusesToReadBinaryFileOutsideRootOnFileSystem() {
+    classpathFileSource = new ClasspathFileSource("filesource/subdir");
+
+    assertThrows(
+        NotAuthorisedException.class, () -> classpathFileSource.getBinaryFileNamed("../one"));
+  }
+
+  @Test
+  void refusesToReadTextFileOutsideRootOnFileSystem() {
+    classpathFileSource = new ClasspathFileSource("filesource/subdir");
+
+    assertThrows(
+        NotAuthorisedException.class,
+        () -> classpathFileSource.getTextFileNamed("../anothersubdir/six"));
+  }
+
+  @Test
+  void refusesToReadFileFromSiblingDirectorySharingRootNamePrefix() {
+    classpathFileSource = new ClasspathFileSource("classpath-filesource/mappings");
+
+    assertThrows(
+        NotAuthorisedException.class,
+        () -> classpathFileSource.getBinaryFileNamed("../mappings-other/test.json"));
+  }
+
+  @Test
+  void readsFileFromFileSystemWhenParentSegmentsStayWithinRoot() {
+    initForFileSystem();
+
+    BinaryFile binaryFile =
+        classpathFileSource.getBinaryFileNamed("subdir/../subdir/deepfile.json");
+
+    assertThat("Expected a non zero length file", binaryFile.readContents().length, greaterThan(0));
+  }
+
+  @Test
   void createsChildSource() {
     initForFileSystem();
 
     FileSource child = classpathFileSource.child("subdir");
 
     assertThat(child.getPath(), is("filesource/subdir"));
+  }
+
+  @Test
+  void refusesToCreateChildSourceOutsideRootOnFileSystem() {
+    classpathFileSource = new ClasspathFileSource("filesource/subdir");
+
+    assertThrows(NotAuthorisedException.class, () -> classpathFileSource.child("../anothersubdir"));
+  }
+
+  @Test
+  void refusesToCreateChildSourceOutsideRootInJar() {
+    initForJar();
+
+    assertThrows(NotAuthorisedException.class, () -> classpathFileSource.child("../../.."));
   }
 
   @Test

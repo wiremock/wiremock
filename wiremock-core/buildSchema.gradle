@@ -164,7 +164,7 @@ def doBuildMessageStubMappingSchema = {
 def buildStubMappingSchema = tasks.register("buildStubMappingSchema") {
   group = "build"
   outputs.dir(temporaryDir)
-  inputs.dir(schemasDir)
+  inputs.dir(schemasDir).ignoreEmptyDirectories(false)
 
   doLast {
     def outDir = new File(temporaryDir, "schemas")
@@ -176,7 +176,7 @@ def buildStubMappingSchema = tasks.register("buildStubMappingSchema") {
 def buildMessageStubMappingSchema = tasks.register("buildMessageStubMappingSchema") {
   group = "build"
   outputs.dir(temporaryDir)
-  inputs.dir(schemasDir)
+  inputs.dir(schemasDir).ignoreEmptyDirectories(false)
 
   doLast {
     def outDir = new File(temporaryDir, "schemas")

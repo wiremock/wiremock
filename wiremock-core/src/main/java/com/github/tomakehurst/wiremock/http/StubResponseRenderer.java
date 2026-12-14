@@ -151,7 +151,8 @@ public class StubResponseRenderer implements ResponseRenderer {
                 settings.getDelayDistribution(),
                 responseDefinition.getFixedDelayMilliseconds(),
                 responseDefinition.getDelayDistribution())
-            .chunkedDribbleDelay(responseDefinition.getChunkedDribbleDelay());
+            .chunkedDribbleDelay(responseDefinition.getChunkedDribbleDelay())
+            .openChannelOfType(responseDefinition.getOpenChannelOfType());
 
     responseBuilder.body(responseDefinition.getBodyEntity().resolve(stores));
 

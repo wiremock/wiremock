@@ -31,6 +31,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.moreThanOrExactly;
 import static com.github.tomakehurst.wiremock.client.WireMock.removeMessageServeEvent;
 import static com.github.tomakehurst.wiremock.client.WireMock.removeMessageServeEventsForStubsMatchingMetadata;
 import static com.github.tomakehurst.wiremock.client.WireMock.removeMessageServeEventsMatching;
+import static com.github.tomakehurst.wiremock.client.WireMock.reset;
 import static com.github.tomakehurst.wiremock.client.WireMock.resetMessageJournal;
 import static com.github.tomakehurst.wiremock.client.WireMock.sendMessage;
 import static com.github.tomakehurst.wiremock.client.WireMock.verifyMessageEvent;
@@ -89,6 +90,21 @@ public class WebsocketMessageJournalAcceptanceTest extends WebsocketAcceptanceTe
     assertThat(event.getMessage().getBodyAsString(), is("journal-test"));
     assertThat(event.getWasMatched(), is(true));
     assertThat(event.getStubMapping().getName(), is("Journal test stub"));
+  }
+
+  @Test
+  void resetAllClearsMessageJournal() {
+    resetMessageJournal();
+
+    WebsocketTestClient testClient = new WebsocketTestClient();
+    testClient.connect(websocketUrl("/reset-journal-test"));
+    waitAtMost(5, SECONDS).until(testClient::isConnected);
+    testClient.sendMessage("before-reset");
+    waitAtMost(5, SECONDS).until(() -> !getAllMessageServeEvents().isEmpty());
+
+    reset();
+
+    assertThat(getAllMessageServeEvents().size(), is(0));
   }
 
   @Test
@@ -522,8 +538,8 @@ public class WebsocketMessageJournalAcceptanceTest extends WebsocketAcceptanceTe
     testClient1.connect(url1);
     testClient2.connect(url2);
 
-    waitAtMost(5, SECONDS).until(testClient1::isConnected);
-    waitAtMost(5, SECONDS).until(testClient2::isConnected);
+    waitForOpenChannels("/channel-list-1", 1);
+    waitForOpenChannels("/channel-list-2", 1);
 
     ListMessageChannelsResult result = listAllMessageChannels();
 
@@ -610,7 +626,7 @@ public class WebsocketMessageJournalAcceptanceTest extends WebsocketAcceptanceTe
 
     WebsocketTestClient testClient = new WebsocketTestClient();
     testClient.connect(websocketUrl("/no-stub-send-test"));
-    waitAtMost(5, SECONDS).until(testClient::isConnected);
+    waitForOpenChannels("/no-stub-send-test", 1);
 
     var pattern = newRequestPattern().withUrl("/no-stub-send-test").build();
     wireMockServer.sendChannelMessage(WEBSOCKET, pattern, "no-stub-message");
@@ -631,7 +647,7 @@ public class WebsocketMessageJournalAcceptanceTest extends WebsocketAcceptanceTe
     String url = websocketUrl("/api-send-journal-test");
 
     testClient.connect(url);
-    waitAtMost(5, SECONDS).until(testClient::isConnected);
+    waitForOpenChannels("/api-send-journal-test", 1);
 
     var pattern = newRequestPattern().withUrl("/api-send-journal-test").build();
     wireMockServer.sendChannelMessage(WEBSOCKET, pattern, "api-journal-message");
@@ -665,8 +681,8 @@ public class WebsocketMessageJournalAcceptanceTest extends WebsocketAcceptanceTe
 
     triggerClient.connect(websocketUrl("/stub-sent-event-trigger"));
     targetClient.connect(websocketUrl("/stub-sent-event-target"));
-    waitAtMost(5, SECONDS).until(triggerClient::isConnected);
-    waitAtMost(5, SECONDS).until(targetClient::isConnected);
+    waitForOpenChannels("/stub-sent-event-trigger", 1);
+    waitForOpenChannels("/stub-sent-event-target", 1);
 
     triggerClient.sendMessage("trigger-stub-send");
 

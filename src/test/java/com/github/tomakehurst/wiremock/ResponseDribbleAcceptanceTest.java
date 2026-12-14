@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017-2025 Thomas Akehurst
+ * Copyright (C) 2017-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,15 +21,23 @@ import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.core.Options.DYNAMIC_PORT;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static com.github.tomakehurst.wiremock.testsupport.Assumptions.doNotRunOnMacOSXInCI;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.lessThan;
 
+import com.github.tomakehurst.wiremock.common.entity.Entity;
+import com.github.tomakehurst.wiremock.extension.ResponseTransformerV2;
+import com.github.tomakehurst.wiremock.http.Response;
 import com.github.tomakehurst.wiremock.http.client.apache5.ApacheHttpClientFactory;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.core5.http.ClassicHttpResponse;
@@ -48,11 +56,18 @@ public class ResponseDribbleAcceptanceTest {
 
   public static final double TOLERANCE = 0.333; // Quite big, but this helps reduce CI failures
 
+  private final OpenBodyStreamCountingTransformer openBodyStreamCounter =
+      new OpenBodyStreamCountingTransformer();
+
   @RegisterExtension
   public WireMockExtension wireMockRule =
       WireMockExtension.newInstance()
           .configureStaticDsl(true)
-          .options(options().port(DYNAMIC_PORT).httpsPort(DYNAMIC_PORT))
+          .options(
+              options()
+                  .port(DYNAMIC_PORT)
+                  .httpsPort(DYNAMIC_PORT)
+                  .extensions(services -> List.of(openBodyStreamCounter)))
           .build();
 
   private CloseableHttpClient httpClient;
@@ -126,6 +141,59 @@ public class ResponseDribbleAcceptanceTest {
     assertThat(response.getCode(), is(200));
     assertThat(BODY_BYTES, is(responseBody));
     assertThat(duration, lessThan(SOCKET_TIMEOUT_MILLISECONDS));
+  }
+
+  @Test
+  public void closesTheBodyStreamOfADribbledResponse() throws Exception {
+    stubFor(
+        get("/dribbleClosesBody")
+            .willReturn(
+                ok().withBody(BODY_BYTES)
+                    .withChunkedDribbleDelay(2, 10)
+                    .withTransformers(OpenBodyStreamCountingTransformer.NAME)));
+
+    ClassicHttpResponse response =
+        httpClient.execute(new HttpGet(wireMockRule.url("/dribbleClosesBody")));
+    byte[] responseBody = response.getEntity().getContent().readAllBytes();
+
+    assertThat(responseBody, is(BODY_BYTES));
+    await("body streams opened but never closed")
+        .untilAtomic(openBodyStreamCounter.openBodyStreams, is(0));
+  }
+
+  private static class OpenBodyStreamCountingTransformer implements ResponseTransformerV2 {
+
+    static final String NAME = "open-body-stream-counter";
+
+    final AtomicInteger openBodyStreams = new AtomicInteger();
+
+    @Override
+    public Response transform(Response response, ServeEvent serveEvent) {
+      byte[] body = response.getBody();
+      Entity countedBody =
+          Entity.builder().setDataStreamSource(() -> countedStreamOf(body)).build();
+      return Response.Builder.like(response).but().body(countedBody).build();
+    }
+
+    private ByteArrayInputStream countedStreamOf(byte[] body) {
+      openBodyStreams.incrementAndGet();
+      return new ByteArrayInputStream(body) {
+        @Override
+        public void close() {
+          openBodyStreams.decrementAndGet();
+        }
+      };
+    }
+
+    @Override
+    public boolean applyGlobally() {
+      return false;
+    }
+
+    @Override
+    public String getName() {
+      return NAME;
+    }
   }
 
   private static Matcher<Double> isWithinTolerance(double value, double tolerance) {

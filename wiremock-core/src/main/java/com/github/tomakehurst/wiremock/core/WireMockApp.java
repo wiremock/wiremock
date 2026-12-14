@@ -17,6 +17,8 @@ package com.github.tomakehurst.wiremock.core;
 
 import static com.github.tomakehurst.wiremock.common.ListFunctions.indexBy;
 import static com.github.tomakehurst.wiremock.common.ParameterUtils.getFirstNonNull;
+import static com.github.tomakehurst.wiremock.extension.MessageServeEventListener.MessagePhase.MESSAGE_SENT;
+import static com.github.tomakehurst.wiremock.extension.MessageServeEventListenerUtils.triggerListeners;
 import static com.github.tomakehurst.wiremock.stubbing.StubImport.Options.DuplicatePolicy.OVERWRITE;
 import static java.util.stream.Collectors.toSet;
 
@@ -35,17 +37,24 @@ import com.github.tomakehurst.wiremock.http.client.HttpClientFactory;
 import com.github.tomakehurst.wiremock.matching.RequestMatcherExtension;
 import com.github.tomakehurst.wiremock.matching.RequestPattern;
 import com.github.tomakehurst.wiremock.matching.StringValuePattern;
+import com.github.tomakehurst.wiremock.message.ChannelTarget;
 import com.github.tomakehurst.wiremock.message.ChannelType;
 import com.github.tomakehurst.wiremock.message.FixedChannel;
+import com.github.tomakehurst.wiremock.message.FixedChannelTarget;
 import com.github.tomakehurst.wiremock.message.HttpStubServeEventListener;
 import com.github.tomakehurst.wiremock.message.Message;
+import com.github.tomakehurst.wiremock.message.MessageAction;
 import com.github.tomakehurst.wiremock.message.MessageChannels;
 import com.github.tomakehurst.wiremock.message.MessageDefinition;
 import com.github.tomakehurst.wiremock.message.MessagePattern;
 import com.github.tomakehurst.wiremock.message.MessageStubMapping;
 import com.github.tomakehurst.wiremock.message.MessageStubMappings;
 import com.github.tomakehurst.wiremock.message.MessageStubRequestHandler;
+import com.github.tomakehurst.wiremock.message.MessageValidator;
+import com.github.tomakehurst.wiremock.message.MessageValidators;
+import com.github.tomakehurst.wiremock.message.RequestInitiatedChannelTarget;
 import com.github.tomakehurst.wiremock.message.RequestInitiatedMessageChannel;
+import com.github.tomakehurst.wiremock.message.SendMessageAction;
 import com.github.tomakehurst.wiremock.message.channel.ChannelProvider;
 import com.github.tomakehurst.wiremock.message.channel.ChannelProviderRegistry;
 import com.github.tomakehurst.wiremock.message.channel.CustomChannelProviderDriver;
@@ -95,6 +104,7 @@ public class WireMockApp implements StubServer, Admin {
   private final List<GlobalSettingsListener> globalSettingsListeners;
   private final Map<String, MappingsLoaderExtension> mappingsLoaderExtensions;
   private final Map<String, ServeEventListener> serveEventListeners;
+  private final Map<String, MessageServeEventListener> messageServeEventListeners;
   private final MessageChannels messageChannels;
   private final MessageStubMappings messageStubMappings;
   private final ChannelProviderRegistry channelProviderRegistry;
@@ -143,19 +153,17 @@ public class WireMockApp implements StubServer, Admin {
     requestJournal =
         options.requestJournalDisabled()
             ? new DisabledRequestJournal()
-            : new StoreBackedRequestJournal(
-                options.maxRequestJournalEntries().orElse(null),
-                customMatchers,
-                stores.getRequestJournalStore());
+            : new StoreBackedRequestJournal(customMatchers, stores.getRequestJournalStore());
 
     messageJournal =
         options.requestJournalDisabled()
             ? new DisabledMessageJournal()
-            : new StoreBackedMessageJournal(
-                options.maxRequestJournalEntries().orElse(null), stores.getMessageJournalStore());
+            : new StoreBackedMessageJournal(stores.getMessageJournalStore());
 
     this.messageChannels = new MessageChannels(stores);
-    this.messageStubMappings = new MessageStubMappings(stores.getMessageStubMappingStore());
+    this.messageStubMappings =
+        new MessageStubMappings(
+            stores.getMessageStubMappingStore(), this::validateMessageStubMapping);
     this.channelProviderRegistry = new ChannelProviderRegistry(stores.getChannelProviderStore());
     extensions
         .ofType(CustomChannelProviderDriver.class)
@@ -164,6 +172,8 @@ public class WireMockApp implements StubServer, Admin {
 
     List<MessageActionTransformer> messageActionTransformers =
         List.copyOf(extensions.ofType(MessageActionTransformer.class).values());
+    messageServeEventListeners =
+        Collections.unmodifiableMap(extensions.ofType(MessageServeEventListener.class));
 
     HttpStubServeEventListener httpStubListener =
         new HttpStubServeEventListener(
@@ -172,7 +182,8 @@ public class WireMockApp implements StubServer, Admin {
             messageJournal,
             stores,
             customMatchers,
-            messageActionTransformers);
+            messageActionTransformers,
+            messageServeEventListeners);
 
     messageStubRequestHandler =
         new MessageStubRequestHandler(
@@ -181,7 +192,8 @@ public class WireMockApp implements StubServer, Admin {
             messageJournal,
             stores,
             messageActionTransformers,
-            customMatchers);
+            customMatchers,
+            messageServeEventListeners);
     Map<String, ServeEventListener> extensionListeners =
         extensions.ofType(ServeEventListener.class);
     Map<String, ServeEventListener> combinedListeners = new HashMap<>(extensionListeners);
@@ -349,10 +361,6 @@ public class WireMockApp implements StubServer, Admin {
 
   @Override
   public void addStubMapping(StubMapping stubMapping) {
-    if (stubMapping.getId() == null) {
-      stubMapping = stubMapping.transform(b -> b.setId(UUID.randomUUID()));
-    }
-
     stubMappings.addMapping(stubMapping);
   }
 
@@ -423,7 +431,9 @@ public class WireMockApp implements StubServer, Admin {
   @Override
   public void resetToDefaultMappings() {
     stubMappings.reset();
+    messageStubMappings.clear();
     resetRequests();
+    resetMessageJournal();
     loadDefaultMappings();
   }
 
@@ -723,7 +733,9 @@ public class WireMockApp implements StubServer, Admin {
     List<RequestInitiatedMessageChannel> matchedChannels =
         messageChannels.sendMessageToMatchingByType(type, requestPattern, message, customMatchers);
     for (RequestInitiatedMessageChannel channel : matchedChannels) {
-      messageJournal.messageReceived(MessageServeEvent.sent(channel, message));
+      MessageServeEvent sentEvent = MessageServeEvent.sent(channel, message);
+      messageJournal.messageReceived(sentEvent);
+      triggerListeners(messageServeEventListeners, MESSAGE_SENT, sentEvent);
     }
     List<LoggedMessageChannel> loggedChannels =
         matchedChannels.stream().map(LoggedMessageChannel::createFrom).collect(Collectors.toList());
@@ -814,6 +826,24 @@ public class WireMockApp implements StubServer, Admin {
   @Override
   public void addMessageStubMapping(MessageStubMapping messageStubMapping) {
     messageStubMappings.add(messageStubMapping);
+  }
+
+  private void validateMessageStubMapping(MessageStubMapping mapping) {
+    for (MessageAction action : mapping.getActions()) {
+      if (action instanceof SendMessageAction sendAction) {
+        messageValidatorFor(sendAction.getChannelTarget())
+            .ifPresent(validator -> validator.validate(sendAction.getMessage()));
+      }
+    }
+  }
+
+  private Optional<MessageValidator> messageValidatorFor(ChannelTarget target) {
+    if (target instanceof RequestInitiatedChannelTarget requestTarget) {
+      return MessageValidators.forChannelType(requestTarget.getChannelType());
+    } else if (target instanceof FixedChannelTarget fixedTarget) {
+      return channelProviderRegistry.validatorForProvider(fixedTarget.getProviderName());
+    }
+    return Optional.empty();
   }
 
   @Override
