@@ -43,6 +43,7 @@ import com.github.tomakehurst.wiremock.servlet.WireMockHandlerDispatchingServlet
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.net.InetAddress;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Map;
@@ -180,6 +181,8 @@ public class Jetty11HttpServer extends JettyHttpServer {
       mitmProxyConnector =
           new NetworkTrafficServerConnector(jettyServer, null, null, null, 2, 2, ssl, http);
 
+      // Only WireMock itself connects here, when tunnelling a CONNECT request
+      mitmProxyConnector.setHost(InetAddress.getLoopbackAddress().getHostAddress());
       mitmProxyConnector.setPort(0);
       mitmProxyConnector.setShutdownIdleTimeout(
           jettySettings.getShutdownIdleTimeout().orElse(100L));
