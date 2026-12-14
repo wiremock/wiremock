@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2024 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.common.NetworkAddressRules;
+import com.github.tomakehurst.wiremock.common.ProhibitedNetworkAddressException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.stream.Stream;
@@ -30,6 +31,47 @@ import org.junit.jupiter.params.provider.ValueSource;
 public class NetworkAddressRulesAdheringDnsResolverTest {
 
   InMemoryDnsResolver dns = new InMemoryDnsResolver();
+
+  @ParameterizedTest
+  @ValueSource(strings = {"10.1.1.1", "10.1.1.2", "169.254.169.254"})
+  void resolveThrowsExceptionForIpLiteralWhenOnlyHostnamesAreAllowed(String ipLiteral)
+      throws UnknownHostException {
+    register("1.example.com", "10.1.1.1");
+
+    NetworkAddressRules rules = NetworkAddressRules.builder().allow("1.example.com").build();
+
+    NetworkAddressRulesAdheringDnsResolver resolver =
+        new NetworkAddressRulesAdheringDnsResolver(dns, rules);
+
+    assertThatThrownBy(() -> resolver.resolve(ipLiteral))
+        .isInstanceOf(ProhibitedNetworkAddressException.class);
+  }
+
+  @Test
+  void resolveReturnsForAllowedHostnameWhenOnlyHostnamesAreAllowed() throws UnknownHostException {
+    register("1.example.com", "10.1.1.1");
+
+    NetworkAddressRules rules = NetworkAddressRules.builder().allow("1.example.com").build();
+
+    NetworkAddressRulesAdheringDnsResolver resolver =
+        new NetworkAddressRulesAdheringDnsResolver(dns, rules);
+
+    assertThat(resolver.resolve("1.example.com")).isEqualTo(dns.resolve("1.example.com"));
+  }
+
+  @Test
+  void resolveThrowsExceptionForAllowedHostnameResolvingToDeniedIp() throws UnknownHostException {
+    register("1.example.com", "10.1.1.1");
+
+    NetworkAddressRules rules =
+        NetworkAddressRules.builder().allow("1.example.com").deny("10.1.1.1").build();
+
+    NetworkAddressRulesAdheringDnsResolver resolver =
+        new NetworkAddressRulesAdheringDnsResolver(dns, rules);
+
+    assertThatThrownBy(() -> resolver.resolve("1.example.com"))
+        .isInstanceOf(ProhibitedNetworkAddressException.class);
+  }
 
   @ParameterizedTest
   @ValueSource(strings = {"10.1.1.2", "2.example.com"})
@@ -204,25 +246,6 @@ public class NetworkAddressRulesAdheringDnsResolverTest {
         new NetworkAddressRulesAdheringDnsResolver(dns, rules);
 
     assertThatThrownBy(() -> resolver.resolve(host));
-  }
-
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "10.1.1.1",
-        "10.1.1.2",
-        "1.example.com",
-      })
-  void resolveReturnsForIpv4AddressWithHostnameAllowRule(String host) throws UnknownHostException {
-    register("1.example.com", "10.1.1.1");
-    register("2.example.com", "10.1.1.2");
-
-    NetworkAddressRules rules = NetworkAddressRules.builder().allow("1.example.com").build();
-
-    NetworkAddressRulesAdheringDnsResolver resolver =
-        new NetworkAddressRulesAdheringDnsResolver(dns, rules);
-
-    assertThat(resolver.resolve(host)).isEqualTo(dns.resolve(host));
   }
 
   @ParameterizedTest
