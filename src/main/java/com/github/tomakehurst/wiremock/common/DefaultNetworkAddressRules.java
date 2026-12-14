@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2024 Thomas Akehurst
+ * Copyright (C) 2022-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,27 +25,29 @@ public class DefaultNetworkAddressRules implements NetworkAddressRules {
 
   private final Set<NetworkAddressRange> allowed;
   private final Set<NetworkAddressRange> allowedHostPatterns;
+  private final Set<NetworkAddressRange> allowedResolvedAddresses;
   private final Set<NetworkAddressRange> denied;
   private final Set<NetworkAddressRange> deniedHostPatterns;
 
   public DefaultNetworkAddressRules(
       Set<NetworkAddressRange> allowed, Set<NetworkAddressRange> denied) {
+    Set<NetworkAddressRange> allowedAddresses =
+        allowed.stream()
+            .filter(
+                networkAddressRange ->
+                    !(networkAddressRange instanceof NetworkAddressRange.DomainNameWildcard))
+            .collect(toSet());
+    Set<NetworkAddressRange> allowedNames =
+        allowed.stream()
+            .filter(
+                networkAddressRange ->
+                    (networkAddressRange instanceof NetworkAddressRange.DomainNameWildcard))
+            .collect(toSet());
+
     this.allowed =
-        defaultIfEmpty(
-            allowed.stream()
-                .filter(
-                    networkAddressRange ->
-                        !(networkAddressRange instanceof NetworkAddressRange.DomainNameWildcard))
-                .collect(toSet()),
-            ALL_RANGES);
-    this.allowedHostPatterns =
-        defaultIfEmpty(
-            allowed.stream()
-                .filter(
-                    networkAddressRange ->
-                        (networkAddressRange instanceof NetworkAddressRange.DomainNameWildcard))
-                .collect(toSet()),
-            ALL_RANGES);
+        allowedAddresses.isEmpty() && allowedNames.isEmpty() ? ALL_RANGES : allowedAddresses;
+    this.allowedResolvedAddresses = defaultIfEmpty(allowedAddresses, ALL_RANGES);
+    this.allowedHostPatterns = defaultIfEmpty(allowedNames, ALL_RANGES);
     this.denied =
         denied.stream()
             .filter(
@@ -79,6 +81,12 @@ public class DefaultNetworkAddressRules implements NetworkAddressRules {
       return allowedHostPatterns.stream().anyMatch(rule -> rule.isIncluded(testValue))
           && deniedHostPatterns.stream().noneMatch(rule -> rule.isIncluded(testValue));
     }
+  }
+
+  @Override
+  public boolean isAllowedResolvedAddress(String ipAddress) {
+    return allowedResolvedAddresses.stream().anyMatch(rule -> rule.isIncluded(ipAddress))
+        && denied.stream().noneMatch(rule -> rule.isIncluded(ipAddress));
   }
 
   @Override
