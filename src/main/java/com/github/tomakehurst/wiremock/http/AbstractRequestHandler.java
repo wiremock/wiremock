@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -120,13 +120,17 @@ public abstract class AbstractRequestHandler implements RequestHandler, RequestE
     }
 
     sb.append("\n\n");
-    sb.append(request.getHeaders());
+    sb.append(loggableHeaders(request));
 
     if (request.getBody() != null) {
       sb.append(request.getBodyAsString()).append("\n");
     }
 
     return sb.toString();
+  }
+
+  protected HttpHeaders loggableHeaders(Request request) {
+    return request.getHeaders();
   }
 
   protected boolean logRequests() {
