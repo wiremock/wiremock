@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -184,6 +184,8 @@ public class ProxyResponseRenderer implements ResponseRenderer {
           break;
         case HttpClient.ACCEPT_ENCODING_HEADER:
           addAcceptEncodingHeader(requestBuilder, key, originalRequest);
+          break;
+        case HttpClient.PROXY_AUTHORIZATION_HEADER:
           break;
         default:
           copyHeader(requestBuilder, key, originalRequest);
