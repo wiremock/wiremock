@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020-2024 Thomas Akehurst
+ * Copyright (C) 2020-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,12 +25,15 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static com.github.tomakehurst.wiremock.testsupport.TestFiles.TRUST_STORE_PASSWORD;
 import static com.github.tomakehurst.wiremock.testsupport.TestFiles.TRUST_STORE_PATH;
+import static java.net.NetworkInterface.getNetworkInterfaces;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assumptions.abort;
 
 import com.github.tomakehurst.wiremock.common.FatalStartupException;
+import com.github.tomakehurst.wiremock.common.ProxySettings;
 import com.github.tomakehurst.wiremock.common.SingleRootFileSource;
 import com.github.tomakehurst.wiremock.http.ssl.HostVerifyingSSLSocketFactory;
 import com.github.tomakehurst.wiremock.http.ssl.SSLContextBuilder;
@@ -43,7 +46,10 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.SocketException;
 import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -55,6 +61,7 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.util.Base64;
+import java.util.Collections;
 import javax.net.ssl.SSLContext;
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.SystemDefaultDnsResolver;
@@ -210,6 +217,82 @@ public class HttpsBrowserProxyAcceptanceTest {
     } finally {
       scepticalProxy.stop();
     }
+  }
+
+  @Test
+  void doesNotTrustAnUntrustedTargetReachedDirectly() throws Exception {
+    String nonLoopbackAddress = nonLoopbackAddress();
+    WireMockServer scepticalProxy =
+        new WireMockServer(
+            wireMockConfig()
+                .dynamicPort()
+                .caKeystorePath(tempNonExistingPath("wiremock-keystores", "sceptical-ca.jks"))
+                .enableBrowserProxying(true)
+                .trustedProxyTargets("127.0.0.1"));
+
+    try {
+      scepticalProxy.start();
+      target.stubFor(get(urlEqualTo("/whatever")).willReturn(aResponse().withBody("Got it")));
+
+      WireMockResponse response =
+          testClient.getViaProxy(
+              "https://" + nonLoopbackAddress + ":" + target.getHttpsPort() + "/whatever",
+              scepticalProxy.port());
+
+      assertThat(response.statusCode(), is(500));
+    } finally {
+      scepticalProxy.stop();
+    }
+  }
+
+  @Test
+  void doesNotTrustAnUntrustedTargetBecauseTheUpstreamProxyIsATrustedHost() throws Exception {
+    String nonLoopbackAddress = nonLoopbackAddress();
+    WireMockServer upstreamProxy =
+        new WireMockServer(
+            wireMockConfig()
+                .dynamicPort()
+                .caKeystorePath(tempNonExistingPath("wiremock-keystores", "upstream-ca.jks"))
+                .enableBrowserProxying(true)
+                .trustAllProxyTargets(true));
+    upstreamProxy.start();
+    WireMockServer scepticalProxy =
+        new WireMockServer(
+            wireMockConfig()
+                .dynamicPort()
+                .caKeystorePath(tempNonExistingPath("wiremock-keystores", "sceptical-ca.jks"))
+                .enableBrowserProxying(true)
+                .trustedProxyTargets("127.0.0.1")
+                .proxyVia(new ProxySettings("127.0.0.1", upstreamProxy.port())));
+
+    try {
+      scepticalProxy.start();
+      target.stubFor(get(urlEqualTo("/whatever")).willReturn(aResponse().withBody("Got it")));
+
+      WireMockResponse response =
+          testClient.getViaProxy(
+              "https://" + nonLoopbackAddress + ":" + target.getHttpsPort() + "/whatever",
+              scepticalProxy.port());
+
+      assertThat(
+          "Only the upstream proxy at 127.0.0.1 is trusted, not the target behind it",
+          response.statusCode(),
+          is(500));
+    } finally {
+      scepticalProxy.stop();
+      upstreamProxy.stop();
+    }
+  }
+
+  private static String nonLoopbackAddress() throws SocketException {
+    for (NetworkInterface networkInterface : Collections.list(getNetworkInterfaces())) {
+      for (InetAddress address : Collections.list(networkInterface.getInetAddresses())) {
+        if (address instanceof Inet4Address && !address.isLoopbackAddress()) {
+          return address.getHostAddress();
+        }
+      }
+    }
+    return abort("This machine has no IPv4 address other than loopback");
   }
 
   @Test
