@@ -53,6 +53,8 @@ import java.net.URI;
 import java.util.*;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import joptsimple.OptionParser;
@@ -65,6 +67,7 @@ public class CommandLineOptions implements Options {
   private static final String RECORD_MAPPINGS = "record-mappings";
   private static final String MATCH_HEADERS = "match-headers";
   private static final String PROXY_ALL = "proxy-all";
+  private static final Pattern URL_USER_INFO = Pattern.compile("^([^:/?#]+://)[^/?#@]*@");
   private static final String PRESERVE_HOST_HEADER = "preserve-host-header";
   private static final String PRESERVE_USER_AGENT_PROXY_HEADER = "preserve-user-agent-proxy-header";
   private static final String PROXY_VIA = "proxy-via";
@@ -836,7 +839,7 @@ public class CommandLineOptions implements Options {
       map.put(PROXY_VIA, proxyVia());
     }
     if (proxyUrl() != null) {
-      map.put(PROXY_ALL, nullToString(proxyUrl()));
+      map.put(PROXY_ALL, withCredentialsMasked(proxyUrl()));
       map.put(PRESERVE_HOST_HEADER, shouldPreserveHostHeader());
       map.put(PRESERVE_USER_AGENT_PROXY_HEADER, shouldPreserveUserAgentProxyHeader());
     }
@@ -959,6 +962,11 @@ public class CommandLineOptions implements Options {
             new Limit(
                 Integer.parseInt((String) optionSet.valueOf(LOGGED_RESPONSE_BODY_SIZE_LIMIT))))
         : DataTruncationSettings.DEFAULTS;
+  }
+
+  private static String withCredentialsMasked(String url) {
+    Matcher userInfo = URL_USER_INFO.matcher(url);
+    return userInfo.find() ? userInfo.replaceFirst("$1") + " (with credentials)" : url;
   }
 
   @Override
