@@ -1,6 +1,5 @@
 import org.gradle.api.publish.maven.tasks.AbstractPublishToMaven
 import org.gradle.plugins.signing.Sign
-import com.vanniktech.maven.publish.SonatypeHost
 
 buildscript {
   repositories {
@@ -17,17 +16,17 @@ plugins {
   id 'scala'
   id 'signing'
   id 'maven-publish'
-  id 'com.vanniktech.maven.publish.base' version '0.32.0'
+  id 'com.vanniktech.maven.publish.base' version '0.35.0'
   id 'idea'
   id 'eclipse'
   id 'project-report'
-  id 'com.diffplug.spotless' version '6.25.0'
-  id 'com.github.johnrengelman.shadow' version '8.1.1'
-  id "org.sonarqube" version "6.3.1.5724"
+  id 'com.diffplug.spotless' version '7.2.1'
+  id 'com.gradleup.shadow' version '8.3.11'
+  id "org.sonarqube" version "7.6.0.18749"
   id 'jacoco'
-  id "me.champeau.jmh" version "0.7.3"
-  id 'com.dorongold.task-tree' version '4.0.1'
-  id 'com.github.ben-manes.versions' version '0.53.0'
+  id "me.champeau.jmh" version "0.7.4"
+  id 'com.dorongold.task-tree' version '4.0.2'
+  id 'io.github.ben-manes.versions' version '0.67.0'
 }
 
 apply from: "buildSchema.gradle"
@@ -38,11 +37,11 @@ project.ext {
   versions = [
     handlebars     : '4.3.1',
     jetty          : '11.0.26',
-    guava          : '33.5.0-jre',
-    jackson        : '2.20.1',
-    xmlUnit        : '2.11.0',
+    guava          : '33.8.0-jre',
+    jackson        : '2.23.1',
+    xmlUnit        : '2.14.0',
     jsonUnit       : '2.40.1',
-    junitJupiter   : '5.14.1'
+    junitJupiter   : '5.14.5'
   ]
 }
 
@@ -67,7 +66,7 @@ dependencies {
       "com.fasterxml.jackson.core:jackson-annotations",
       "com.fasterxml.jackson.core:jackson-databind",
       "com.fasterxml.jackson.datatype:jackson-datatype-jsr310"
-  api "org.apache.httpcomponents.client5:httpclient5:5.5.1"
+  api "org.apache.httpcomponents.client5:httpclient5:5.6.6"
   api "org.xmlunit:xmlunit-core:$versions.xmlUnit"
   api "org.xmlunit:xmlunit-legacy:$versions.xmlUnit", {
     exclude group: 'junit', module: 'junit'
@@ -78,7 +77,7 @@ dependencies {
     exclude group: 'org.ow2.asm', module: 'asm'
   }
 
-  implementation "org.slf4j:slf4j-api:2.0.17"
+  implementation "org.slf4j:slf4j-api:2.0.20"
 
   api "net.sf.jopt-simple:jopt-simple:5.0.4"
 
@@ -107,18 +106,18 @@ dependencies {
   testFixturesApi('org.junit-pioneer:junit-pioneer:2.3.0')
   testFixturesApi "org.hamcrest:hamcrest-core:3.0"
   testFixturesApi "org.hamcrest:hamcrest-library:3.0"
-  testFixturesApi 'org.mockito:mockito-core:5.20.0'
-  testFixturesApi 'org.mockito:mockito-junit-jupiter:5.20.0'
+  testFixturesApi 'org.mockito:mockito-core:5.25.0'
+  testFixturesApi 'org.mockito:mockito-junit-jupiter:5.25.0'
   testFixturesApi "net.javacrumbs.json-unit:json-unit:$versions.jsonUnit"
   testFixturesApi "org.skyscreamer:jsonassert:1.5.3"
   testFixturesApi 'com.toomuchcoding.jsonassert:jsonassert:0.8.0'
-  testFixturesApi 'org.awaitility:awaitility:4.3.0'
-  testFixturesApi "commons-io:commons-io:2.21.0"
+  testFixturesApi 'org.awaitility:awaitility:4.4.0'
+  testFixturesApi "commons-io:commons-io:2.22.0"
 
   testImplementation "junit:junit:4.13.2"
   testRuntimeOnly("org.junit.vintage:junit-vintage-engine")
-  testImplementation 'org.scala-lang:scala-library:2.13.17'
-  testImplementation 'com.tngtech.archunit:archunit-junit5:1.4.1'
+  testImplementation 'org.scala-lang:scala-library:2.13.18'
+  testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
 
   testImplementation "org.eclipse.jetty:jetty-client"
   testImplementation "org.eclipse.jetty.http2:http2-http-client-transport"
@@ -135,9 +134,9 @@ allprojects {
   spotless {
     java {
       target 'src/**/*.java'
-      googleJavaFormat('1.17.0')
+      googleJavaFormat('1.24.0')
       licenseHeaderFile "${rootDir}/gradle/spotless.java.license.txt"
-      ratchetFrom 'origin/master'
+      ratchetFrom 'origin/3.x'
       trimTrailingWhitespace()
       endWithNewline()
       targetExclude '**/Tmp*.java'
@@ -145,7 +144,7 @@ allprojects {
     groovyGradle {
       target '**/*.gradle'
       greclipse()
-      indentWithSpaces(2)
+      leadingTabsToSpaces(2)
       trimTrailingWhitespace()
       endWithNewline()
     }
@@ -356,11 +355,8 @@ publishing {
   components.java.withVariantsFromConfiguration(configurations.testFixturesApiElements) { skip() }
   components.java.withVariantsFromConfiguration(configurations.testFixturesRuntimeElements) { skip() }
 
-  getComponents().withType(AdhocComponentWithVariants).each { c ->
-    c.withVariantsFromConfiguration(project.configurations.shadowRuntimeElements) {
-      skip()
-    }
-  }
+  // Keep the shaded jar out of the main wiremock publication; it is published as wiremock-standalone
+  components.java.withVariantsFromConfiguration(configurations.shadowRuntimeElements) { skip() }
 
   if (JavaVersion.current().isJava11()) {
     publications {
@@ -394,7 +390,14 @@ publishing {
 }
 
 mavenPublishing {
-  publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL, true)
+  publishToMavenCentral(true)
+}
+
+// The standalone jar has always been published with a POM only. The com.gradleup.shadow plugin
+// publishes it as a component, which would add Gradle module metadata; keep it POM-only so
+// Gradle consumers continue to resolve it exactly as before.
+tasks.matching { it.name == 'generateMetadataFileForStandaloneJarPublication' }.configureEach {
+  enabled = false
 }
 
 task checkReleasePreconditions {
@@ -518,8 +521,12 @@ int getBetaVersion() {
 }
 
 wrapper {
-  gradleVersion = '8.6'
+  gradleVersion = '8.14.9'
   distributionType = Wrapper.DistributionType.BIN
+}
+
+jacoco {
+  toolVersion = '0.8.16'
 }
 
 jmh {
