@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2023 Thomas Akehurst
+ * Copyright (C) 2022-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -91,5 +91,15 @@ public class NetworkAddressRulesTest {
     assertThat(rules.isAllowed("10.1.1.2"), is(false));
     assertThat(rules.isAllowed("10.1.1.3"), is(false));
     assertThat(rules.isAllowed("10.1.1.4"), is(false));
+  }
+
+  @Test
+  void hostnameOnlyAllowListDeniesIpLiterals() {
+    NetworkAddressRules rules = NetworkAddressRules.builder().allow("wiremock.org").build();
+
+    assertThat(rules.isAllowed("wiremock.org"), is(true));
+    assertThat(rules.isAllowed("wiremock.io"), is(false));
+    assertThat(rules.isAllowed("10.1.1.1"), is(false));
+    assertThat(rules.isAllowed("169.254.169.254"), is(false));
   }
 }
