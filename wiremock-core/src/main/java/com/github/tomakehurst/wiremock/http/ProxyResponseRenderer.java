@@ -224,6 +224,7 @@ public class ProxyResponseRenderer implements ResponseRenderer {
             requestBuilder, response, key, originalRequest);
         case HttpClient.ACCEPT_ENCODING_HEADER -> addAcceptEncodingHeader(
             requestBuilder, key, originalRequest);
+        case HttpClient.PROXY_AUTHORIZATION_HEADER -> {}
         default -> copyHeader(requestBuilder, key, originalRequest);
       }
     }
