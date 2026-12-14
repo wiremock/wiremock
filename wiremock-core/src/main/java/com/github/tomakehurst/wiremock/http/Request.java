@@ -135,6 +135,15 @@ public interface Request {
 
   boolean isBrowserProxyRequest();
 
+  /**
+   * Whether the request arrived over a secure (TLS) connection. Unlike {@link #getScheme()} this is
+   * a property of the connection and cannot be influenced by the request line or headers.
+   */
+  @JsonIgnore
+  default boolean isSecure() {
+    return false;
+  }
+
   Optional<Request> getOriginalRequest();
 
   String getProtocol();

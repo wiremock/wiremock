@@ -185,6 +185,11 @@ public class RequestIdDecorator implements Request {
   }
 
   @Override
+  public boolean isSecure() {
+    return request.isSecure();
+  }
+
+  @Override
   public Optional<Request> getOriginalRequest() {
     return request.getOriginalRequest();
   }

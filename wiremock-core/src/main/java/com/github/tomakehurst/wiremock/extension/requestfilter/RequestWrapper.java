@@ -279,6 +279,11 @@ public class RequestWrapper implements Request {
   }
 
   @Override
+  public boolean isSecure() {
+    return delegate.isSecure();
+  }
+
+  @Override
   public Optional<Request> getOriginalRequest() {
     return delegate.getOriginalRequest();
   }

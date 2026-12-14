@@ -17,7 +17,6 @@ package com.github.tomakehurst.wiremock.http;
 
 import static com.github.tomakehurst.wiremock.common.LocalNotifier.notifier;
 import static com.github.tomakehurst.wiremock.core.WireMockApp.ADMIN_CONTEXT_ROOT_SEGMENT;
-import static org.wiremock.url.SchemeRegistry.https;
 
 import com.github.tomakehurst.wiremock.admin.AdminRoutes;
 import com.github.tomakehurst.wiremock.admin.AdminTask;
@@ -60,9 +59,7 @@ public class AdminRequestHandler extends AbstractRequestHandler {
   public ServeEvent handleRequest(ServeEvent initialServeEvent) {
     final Request request = initialServeEvent.getRequest();
 
-    final boolean isRequestHttps = request.getTypedAbsoluteUrl().getScheme().equals(https);
-
-    if (requireHttps && !isRequestHttps) {
+    if (requireHttps && !request.isSecure()) {
       notifier().info("HTTPS is required for admin requests, sending upgrade redirect");
       return initialServeEvent.withResponseDefinition(
           ResponseDefinition.notPermitted("HTTPS is required for accessing the admin API"));
