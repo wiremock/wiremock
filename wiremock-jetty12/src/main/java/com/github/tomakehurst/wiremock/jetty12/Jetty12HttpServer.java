@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2019-2025 Thomas Akehurst
+ * Copyright (C) 2019-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -296,6 +296,7 @@ public class Jetty12HttpServer extends JettyHttpServer {
         RequestHandler.HANDLER_CLASS_KEY, AdminRequestHandler.class.getName());
     adminContext.setAttribute(AdminRequestHandler.class.getName(), adminRequestHandler);
     adminContext.setAttribute(Notifier.KEY, notifier);
+    adminContext.setAttribute(JettyHttpUtils.class.getName(), new Jetty12HttpUtils());
 
     adminContext.setAttribute(MultipartRequestConfigurer.KEY, buildMultipartRequestConfigurer());
 

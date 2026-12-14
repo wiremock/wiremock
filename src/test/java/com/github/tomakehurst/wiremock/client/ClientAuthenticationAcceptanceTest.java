@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017-2023 Thomas Akehurst
+ * Copyright (C) 2017-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,10 +19,12 @@ import static com.github.tomakehurst.wiremock.common.ContentTypes.AUTHORIZATION;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static com.github.tomakehurst.wiremock.http.HttpHeader.httpHeader;
 import static com.github.tomakehurst.wiremock.testsupport.TestHttpHeader.withHeader;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.singletonList;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -30,6 +32,8 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.security.*;
 import com.github.tomakehurst.wiremock.testsupport.WireMockResponse;
 import com.github.tomakehurst.wiremock.testsupport.WireMockTestClient;
+import java.io.IOException;
+import java.net.Socket;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -140,6 +144,62 @@ class ClientAuthenticationAcceptanceTest {
 
     assertThat(response.statusCode(), is(403));
     assertThat(response.content(), containsString("HTTPS is required for accessing the admin API"));
+  }
+
+  @Test
+  void permitsAdminApiAccessOverHttpsWhenHttpsIsRequired() {
+    server =
+        new WireMockServer(
+            wireMockConfig()
+                .dynamicPort()
+                .dynamicHttpsPort()
+                .basicAdminAuthenticator("user", "password")
+                .requireHttpsForAdminApi());
+    server.start();
+
+    goodClient =
+        WireMock.create()
+            .port(server.httpsPort())
+            .https()
+            .basicAuthenticator("user", "password")
+            .build();
+
+    assertDoesNotThrow(() -> goodClient.getServeEvents());
+  }
+
+  @Test
+  void requiringHttpsOnAdminApiIsNotSatisfiedByHttpsSchemeInRequestLineOverPlainHttp()
+      throws IOException {
+    server =
+        new WireMockServer(
+            wireMockConfig()
+                .dynamicPort()
+                .dynamicHttpsPort()
+                .basicAdminAuthenticator("user", "password")
+                .requireHttpsForAdminApi());
+    server.start();
+    String authHeader = new BasicCredentials("user", "password").asAuthorizationHeaderValue();
+
+    String rawResponse;
+    try (Socket socket = new Socket("localhost", server.port())) {
+      String rawRequest =
+          "GET https://localhost:"
+              + server.port()
+              + "/__admin/requests HTTP/1.1\r\n"
+              + "Host: localhost:"
+              + server.port()
+              + "\r\n"
+              + "Authorization: "
+              + authHeader
+              + "\r\n"
+              + "Connection: close\r\n\r\n";
+      socket.getOutputStream().write(rawRequest.getBytes(UTF_8));
+      socket.getOutputStream().flush();
+      rawResponse = new String(socket.getInputStream().readAllBytes(), UTF_8);
+    }
+
+    assertThat(rawResponse, startsWith("HTTP/1.1 403"));
+    assertThat(rawResponse, containsString("HTTPS is required for accessing the admin API"));
   }
 
   @Test

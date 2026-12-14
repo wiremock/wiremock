@@ -29,7 +29,6 @@ import com.github.tomakehurst.wiremock.extension.requestfilter.RequestFilter;
 import com.github.tomakehurst.wiremock.extension.requestfilter.RequestFilterV2;
 import com.github.tomakehurst.wiremock.security.Authenticator;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
-import java.net.URI;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -67,9 +66,7 @@ public class AdminRequestHandler extends AbstractRequestHandler {
   public ServeEvent handleRequest(ServeEvent initialServeEvent) {
     final Request request = initialServeEvent.getRequest();
 
-    final boolean isRequestHttps = URI.create(request.getAbsoluteUrl()).getScheme().equals("https");
-
-    if (requireHttps && !isRequestHttps) {
+    if (requireHttps && !request.isSecure()) {
       notifier().info("HTTPS is required for admin requests, sending upgrade redirect");
       return initialServeEvent.withResponseDefinition(
           ResponseDefinition.notPermitted("HTTPS is required for accessing the admin API"));

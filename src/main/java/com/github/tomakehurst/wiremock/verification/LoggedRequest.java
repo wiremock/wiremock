@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -56,6 +56,7 @@ public class LoggedRequest implements Request {
   private final Date loggedDate;
   private final Collection<Part> multiparts;
   private final String protocol;
+  private final boolean secure;
 
   private final Lazy<String> lazyBodyAsString;
   private final Lazy<String> lazyBodyAsBase64;
@@ -78,7 +79,8 @@ public class LoggedRequest implements Request {
         request.getBody(),
         request.getParts(),
         request.getProtocol(),
-        request.formParameters());
+        request.formParameters(),
+        request.isSecure());
   }
 
   @JsonCreator
@@ -112,7 +114,8 @@ public class LoggedRequest implements Request {
         decodeBase64(bodyAsBase64),
         multiparts,
         protocol,
-        new HashMap<>());
+        new HashMap<>(),
+        false);
   }
 
   private LoggedRequest(
@@ -132,7 +135,8 @@ public class LoggedRequest implements Request {
       byte[] body,
       Collection<Part> multiparts,
       String protocol,
-      Map<String, FormParameter> formParameters) {
+      Map<String, FormParameter> formParameters,
+      boolean secure) {
     this.id = id;
     this.url = url;
 
@@ -160,6 +164,7 @@ public class LoggedRequest implements Request {
     this.loggedDate = loggedDate;
     this.multiparts = multiparts;
     this.protocol = protocol;
+    this.secure = secure;
 
     lazyBodyAsString = lazy(() -> stringFromBytes(body, encodingFromContentTypeHeaderOrUtf8()));
     lazyBodyAsBase64 = lazy(() -> encodeBase64(body));
@@ -308,6 +313,12 @@ public class LoggedRequest implements Request {
   @Override
   public boolean isBrowserProxyRequest() {
     return isBrowserProxyRequest;
+  }
+
+  @JsonIgnore
+  @Override
+  public boolean isSecure() {
+    return secure;
   }
 
   @JsonIgnore
