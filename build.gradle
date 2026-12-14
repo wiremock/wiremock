@@ -26,7 +26,7 @@ plugins {
   id 'jacoco'
   id "me.champeau.jmh" version "0.7.4"
   id 'com.dorongold.task-tree' version '4.0.2'
-  id 'com.github.ben-manes.versions' version '0.67.0'
+  id 'io.github.ben-manes.versions' version '0.67.0'
 }
 
 apply from: "buildSchema.gradle"
