@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2025 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -692,6 +692,29 @@ public class CommandLineOptionsTest {
 
     assertThat(dump, matchesMultiLine(".*port:.*5432.*"));
     assertThat(dump, matchesMultiLine(".*https-port:.*2345.*"));
+  }
+
+  @Test
+  void toStringMasksCredentialsInProxyAllUrl() {
+    String dump =
+        new CommandLineOptions("--proxy-all", "https://proxyuser:s3cr3t@upstream.example.com:8443")
+            .toString();
+
+    assertThat(
+        dump,
+        matchesMultiLine(
+            ".*proxy-all: *https://upstream\\.example\\.com:8443 \\(with credentials\\).*"));
+    assertThat(dump, not(containsString("s3cr3t")));
+    assertThat(dump, not(containsString("proxyuser")));
+  }
+
+  @Test
+  void toStringShowsProxyAllUrlWithoutCredentialsUnchanged() {
+    String dump =
+        new CommandLineOptions("--proxy-all", "https://upstream.example.com:8443").toString();
+
+    assertThat(dump, matchesMultiLine(".*proxy-all: *https://upstream\\.example\\.com:8443\\s.*"));
+    assertThat(dump, not(containsString("with credentials")));
   }
 
   @Test
