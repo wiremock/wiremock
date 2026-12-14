@@ -26,6 +26,8 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
@@ -130,6 +132,19 @@ public class ClasspathFileSource implements FileSource {
     return file;
   }
 
+  private void assertChildIsUnderRoot(String subDirectoryName) {
+    if (isFileSystem()) {
+      fileUnderRoot(subDirectoryName);
+      return;
+    }
+
+    Path rootPath = Paths.get(path).normalize();
+    if (!rootPath.resolve(subDirectoryName).normalize().startsWith(rootPath)) {
+      throw new NotAuthorisedException(
+          "Access to " + subDirectoryName + " is not permitted. It must be in " + path);
+    }
+  }
+
   private Optional<URI> getZipEntryUri(final String name) {
     final String lookFor = path + "/" + name;
     final Enumeration<? extends ZipEntry> enumeration = zipFile.entries();
@@ -148,6 +163,7 @@ public class ClasspathFileSource implements FileSource {
 
   @Override
   public FileSource child(String subDirectoryName) {
+    assertChildIsUnderRoot(subDirectoryName);
     return new ClasspathFileSource(classLoader, path + "/" + subDirectoryName);
   }
 
