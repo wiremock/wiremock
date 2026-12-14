@@ -162,6 +162,20 @@ public class ClasspathFileSourceTest {
   }
 
   @Test
+  public void refusesToCreateChildSourceOutsideRootOnFileSystem() {
+    classpathFileSource = new ClasspathFileSource("filesource/subdir");
+
+    assertThrows(NotAuthorisedException.class, () -> classpathFileSource.child("../anothersubdir"));
+  }
+
+  @Test
+  public void refusesToCreateChildSourceOutsideRootInJar() {
+    initForJar();
+
+    assertThrows(NotAuthorisedException.class, () -> classpathFileSource.child("../../.."));
+  }
+
+  @Test
   public void correctlyReportsExistence() {
     assertTrue(new ClasspathFileSource("filesource/subdir").exists(), "Expected to exist");
     assertTrue(
