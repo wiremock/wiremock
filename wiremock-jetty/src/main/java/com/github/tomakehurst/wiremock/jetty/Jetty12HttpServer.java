@@ -41,6 +41,7 @@ import com.github.tomakehurst.wiremock.jetty.servlet.TrailingSlashFilter;
 import com.github.tomakehurst.wiremock.jetty.ssl.SslContexts;
 import com.github.tomakehurst.wiremock.message.MessageStubRequestHandler;
 import jakarta.servlet.DispatcherType;
+import java.net.InetAddress;
 import java.time.Duration;
 import java.util.*;
 import java.util.stream.Stream;
@@ -185,6 +186,8 @@ public class Jetty12HttpServer extends JettyHttpServer {
       mitmProxyConnector =
           new NetworkTrafficServerConnector(jettyServer, null, null, null, 2, 2, ssl, http);
 
+      // Only WireMock itself connects here, when tunnelling a CONNECT request
+      mitmProxyConnector.setHost(InetAddress.getLoopbackAddress().getHostAddress());
       mitmProxyConnector.setPort(0);
       mitmProxyConnector.setShutdownIdleTimeout(
           jettySettings.getShutdownIdleTimeout().orElse(100L));
