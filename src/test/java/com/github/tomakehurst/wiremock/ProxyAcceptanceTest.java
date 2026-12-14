@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -466,9 +466,7 @@ public class ProxyAcceptanceTest {
     testClient.get("/duplicate/connection-header");
     LoggedRequest lastRequest =
         getLast(target.find(getRequestedFor(urlEqualTo("/duplicate/connection-header"))));
-    assertThat(
-        lastRequest.getHeaders().getHeader("Connection").values(),
-        hasItem("keep-alive"));
+    assertThat(lastRequest.getHeaders().getHeader("Connection").values(), hasItem("keep-alive"));
   }
 
   @Test
@@ -699,13 +697,19 @@ public class ProxyAcceptanceTest {
     assertThat(testClient.get("/").statusCode(), is(500));
   }
 
-  @Test
-  void preventsProxyingToExcludedHostnames() {
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "http://noway.wiremock.org",
+        "http://NOWAY.WIREMOCK.ORG",
+        "http://noway.wiremock.org."
+      })
+  void preventsProxyingToExcludedHostnames(String excludedTarget) {
     init(
         wireMockConfig()
             .limitProxyTargets(NetworkAddressRules.builder().deny("*.wiremock.org").build()));
 
-    proxy.register(proxyAllTo("http://noway.wiremock.org"));
+    proxy.register(proxyAllTo(excludedTarget));
     assertThat(
         testClient.get("/").content(),
         is("The target proxy address is denied in WireMock's configuration."));

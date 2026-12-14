@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022-2024 Thomas Akehurst
+ * Copyright (C) 2022-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ import static com.github.tomakehurst.wiremock.common.NetworkAddressUtils.isValid
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -132,13 +133,20 @@ public abstract class NetworkAddressRange {
     private final Pattern namePattern;
 
     private DomainNameWildcard(String namePattern) {
-      String nameRegex = namePattern.replace(".", "\\.").replace("*", ".+");
+      String nameRegex = normalise(namePattern).replace(".", "\\.").replace("*", ".+");
       this.namePattern = Pattern.compile(nameRegex);
     }
 
     @Override
     public boolean isIncluded(String testValue) {
-      return namePattern.matcher(testValue).matches();
+      return namePattern.matcher(normalise(testValue)).matches();
+    }
+
+    private static String normalise(String domainName) {
+      String lowerCased = domainName.toLowerCase(Locale.ROOT);
+      return lowerCased.endsWith(".")
+          ? lowerCased.substring(0, lowerCased.length() - 1)
+          : lowerCased;
     }
 
     @Override
