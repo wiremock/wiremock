@@ -30,6 +30,7 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.github.tomakehurst.wiremock.common.Errors;
 import com.github.tomakehurst.wiremock.common.FileSource;
 import com.github.tomakehurst.wiremock.common.Json;
@@ -819,6 +820,22 @@ class AdminApiTest extends AcceptanceTestBase {
     WireMockResponse response = testClient.get("/__admin/docs/swagger");
     assertThat(response.statusCode(), is(200));
     assertThat(response.content(), containsString("\"openapi\": \"3.0.0\""));
+    assertThat(response.content(), containsString("\"/__admin/scenarios/{name}/state\""));
+    assertThat(response.content(), containsString("\"setScenarioState\""));
+  }
+
+  @Test
+  void servedSwaggerSpecHasNoUnresolvedInternalRefs() {
+    JsonNode spec = Json.node(testClient.get("/__admin/docs/swagger").content());
+
+    List<String> unresolvedRefs =
+        spec.findValuesAsText("$ref").stream()
+            .filter(ref -> ref.startsWith("#/"))
+            .distinct()
+            .filter(ref -> spec.at(ref.substring(1)).isMissingNode())
+            .toList();
+
+    assertThat(unresolvedRefs, is(empty()));
   }
 
   @Test
