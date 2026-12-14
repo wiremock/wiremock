@@ -22,7 +22,7 @@ plugins {
   id 'project-report'
   id 'com.diffplug.spotless' version '7.2.1'
   id 'com.gradleup.shadow' version '8.3.11'
-  id "org.sonarqube" version "6.3.1.5724"
+  id "org.sonarqube" version "7.6.0.18749"
   id 'jacoco'
   id "me.champeau.jmh" version "0.7.4"
   id 'com.dorongold.task-tree' version '4.0.2'

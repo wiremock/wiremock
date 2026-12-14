@@ -14,7 +14,7 @@ plugins {
   id 'maven-publish'
   id 'com.vanniktech.maven.publish.base' version '0.35.0'
   id 'com.diffplug.spotless' version '7.2.1'
-  id "org.sonarqube" version "6.3.1.5724"
+  id "org.sonarqube" version "7.6.0.18749"
   id 'jacoco'
   id 'idea'
 }
