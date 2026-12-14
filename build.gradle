@@ -137,7 +137,7 @@ allprojects {
       target 'src/**/*.java'
       googleJavaFormat('1.17.0')
       licenseHeaderFile "${rootDir}/gradle/spotless.java.license.txt"
-      ratchetFrom 'origin/master'
+      ratchetFrom 'origin/3.x'
       trimTrailingWhitespace()
       endWithNewline()
       targetExclude '**/Tmp*.java'
