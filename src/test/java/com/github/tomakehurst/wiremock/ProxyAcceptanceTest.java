@@ -457,6 +457,43 @@ public class ProxyAcceptanceTest {
     assertThat(lastRequest.getHeaders().getHeader("Cookie").values().size(), is(1));
   }
 
+  @Test
+  void doesNotForwardProxyAuthorizationHeaderToTheTarget() {
+    initWithDefaultConfig();
+    register200StubOnProxyAndTarget("/proxy-credentials");
+
+    testClient.get(
+        "/proxy-credentials",
+        withHeader("Proxy-Authorization", "Basic cHJveHl1c2VyOnMzY3IzdA=="),
+        withHeader("Authorization", "Bearer for-the-target"));
+
+    LoggedRequest lastRequest =
+        getLast(target.find(getRequestedFor(urlEqualTo("/proxy-credentials"))));
+    assertThat(
+        "Proxy-Authorization is meant for the proxy and must not reach the target",
+        lastRequest.getHeaders().getHeader("Proxy-Authorization").isPresent(),
+        is(false));
+    assertThat(lastRequest.getHeader("Authorization"), is("Bearer for-the-target"));
+  }
+
+  @Test
+  void forwardsProxyAuthorizationHeaderExplicitlyAddedByTheStub() {
+    initWithDefaultConfig();
+    target.register(get("/explicit-proxy-credentials").willReturn(ok()));
+    proxy.register(
+        get("/explicit-proxy-credentials")
+            .willReturn(
+                aResponse()
+                    .proxiedFrom(targetServiceBaseUrl)
+                    .withAdditionalRequestHeader("Proxy-Authorization", "Basic c3R1Yjp2YWx1ZQ==")));
+
+    testClient.get("/explicit-proxy-credentials");
+
+    LoggedRequest lastRequest =
+        getLast(target.find(getRequestedFor(urlEqualTo("/explicit-proxy-credentials"))));
+    assertThat(lastRequest.getHeader("Proxy-Authorization"), is("Basic c3R1Yjp2YWx1ZQ=="));
+  }
+
   // TODO: This is passing even when it probably shouldn't - investigate
   @Test
   public void doesNotDuplicateConnectionHeader() {
