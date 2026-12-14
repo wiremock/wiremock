@@ -58,6 +58,7 @@ public class LoggedRequest implements Request {
   private final Date loggedDate;
   private final Collection<Part> multiparts;
   private final String protocol;
+  private final boolean secure;
 
   @SuppressWarnings("JavaUtilDate")
   public static LoggedRequest createFrom(Request request) {
@@ -78,7 +79,8 @@ public class LoggedRequest implements Request {
         getFirstNonNull(request.getBodyEntity(), Entity.EMPTY).decompressIfPossible(),
         request.getParts(),
         request.getProtocol(),
-        request.formParameters());
+        request.formParameters(),
+        request.isSecure());
   }
 
   @JsonCreator
@@ -112,7 +114,8 @@ public class LoggedRequest implements Request {
         buildEntity(decodeBase64(bodyAsBase64), headers),
         multiparts,
         protocol,
-        new HashMap<>());
+        new HashMap<>(),
+        false);
   }
 
   private LoggedRequest(
@@ -132,7 +135,8 @@ public class LoggedRequest implements Request {
       Entity body,
       Collection<Part> multiparts,
       String protocol,
-      Map<String, FormParameter> formParameters) {
+      Map<String, FormParameter> formParameters,
+      boolean secure) {
     this.id = id;
     this.pathAndQuery = pathAndQuery;
 
@@ -160,6 +164,7 @@ public class LoggedRequest implements Request {
     this.loggedDate = loggedDate;
     this.multiparts = ensureImmutable(multiparts);
     this.protocol = protocol;
+    this.secure = secure;
   }
 
   private static Entity buildEntity(byte[] bytes, HttpHeaders headers) {
@@ -367,6 +372,12 @@ public class LoggedRequest implements Request {
         : null;
   }
 
+  @JsonIgnore
+  @Override
+  public boolean isSecure() {
+    return secure;
+  }
+
   public LoggedRequest transform(Consumer<Builder> transformer) {
     Builder builder = toBuilder();
     transformer.accept(builder);
@@ -395,6 +406,7 @@ public class LoggedRequest implements Request {
     private Collection<Part> multiparts;
     private String protocol;
     private Map<String, FormParameter> formParameters;
+    private final boolean secure;
 
     public Builder(LoggedRequest original) {
       this.id = original.id;
@@ -414,6 +426,7 @@ public class LoggedRequest implements Request {
       this.multiparts = original.multiparts;
       this.protocol = original.protocol;
       this.formParameters = original.formParameters;
+      this.secure = original.secure;
     }
 
     public UUID getId() {
@@ -592,7 +605,8 @@ public class LoggedRequest implements Request {
           buildEntity(body, headers),
           multiparts,
           protocol,
-          formParameters);
+          formParameters,
+          secure);
     }
   }
 }

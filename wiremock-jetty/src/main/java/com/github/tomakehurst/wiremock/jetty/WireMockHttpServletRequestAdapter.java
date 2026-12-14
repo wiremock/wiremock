@@ -35,6 +35,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.eclipse.jetty.ee11.servlet.ServletContextRequest;
 import org.eclipse.jetty.util.MultiMap;
 import org.eclipse.jetty.util.UrlEncoded;
 import org.jspecify.annotations.NonNull;
@@ -136,6 +137,19 @@ public class WireMockHttpServletRequestAdapter implements Request {
   @Override
   public String getScheme() {
     return request.getScheme();
+  }
+
+  @Override
+  public boolean isSecure() {
+    // HttpServletRequest.isSecure() reflects the scheme in the request URI, which the client
+    // chooses, so the connection itself is consulted instead.
+    try {
+      return ServletContextRequest.getServletContextRequest(request)
+          .getConnectionMetaData()
+          .isSecure();
+    } catch (IllegalStateException notAJettyRequest) {
+      return false;
+    }
   }
 
   @Override

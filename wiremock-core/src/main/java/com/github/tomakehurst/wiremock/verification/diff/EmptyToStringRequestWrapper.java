@@ -170,6 +170,11 @@ public class EmptyToStringRequestWrapper implements Request {
   }
 
   @Override
+  public boolean isSecure() {
+    return target.isSecure();
+  }
+
+  @Override
   public Optional<Request> getOriginalRequest() {
     return target.getOriginalRequest();
   }
