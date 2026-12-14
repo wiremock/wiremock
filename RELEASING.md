@@ -1,48 +1,27 @@
 # Checklist for releasing WireMock
 
-- [ ] Bump version number
-- [ ] Run the release
-- [ ] Publish the release note
-- [ ] Update the version on wiremock.org
-- [ ] Release the Docker image
+- [ ] Publish the release on GitHub (this triggers the release)
+- [ ] Check the automated steps completed
+- [ ] Update the README on Docker Hub
 - [ ] Announce on the WireMock Community Slack
 - [ ] Announce on social
 
-## Pre-release - bump version number
-Make sure the version number has been updated. Do this either via
+## Publish the release
+Release drafter should have created a draft release note called "next". Check it for sanity and edit it to add any additional information, then set the tag to the new version number and publish it.
 
-```
-./gradlew bump-minor-version
-```
+Publishing the release creates the tag, which triggers the [Release](https://github.com/wiremock/wiremock/actions/workflows/release.yml) workflow. There is no need to bump the version in the repo beforehand - the version is taken from the tag at release time (between releases the version is `0.0.0-dev`).
 
-or
+## Check the automated steps completed
+The Release workflow performs the following, so no manual action is needed:
 
-```
-./gradlew bump-patch-version
-```
+1. Publishes the JARs to Maven Central. You can check progress [here](https://repo1.maven.org/maven2/org/wiremock/wiremock/)
+2. Triggers the "Bump WireMock Versions" workflow on [wiremock.org](https://github.com/wiremock/wiremock.org), which updates the 4.x beta version shown on the site
+3. Triggers the 4.x beta Docker release workflow (`release-4.x-beta.yml`) on [wiremock-docker](https://github.com/wiremock/wiremock-docker), with image version `1` and the newly released WireMock version bundled
 
-Commit and push the changes made by this command.
+Watch the [Release workflow run](https://github.com/wiremock/wiremock/actions/workflows/release.yml) and the downstream runs in wiremock.org and wiremock-docker, and intervene if anything fails.
 
-## Release
-Manually trigger the [Release](https://github.com/wiremock/wiremock/actions/workflows/release.yml) workflow from the master branch.
-
-## Publish the release note
-Release drafter should have created a draft release note called "next". Check it for sanity and edit it to add any additional information and then set the tag
-to the version you've just released and publish it.
-
-## Update the version on wiremock.org
-https://github.com/wiremock/wiremock.org
-
-Publish the changes by merging to the `live-publish` branch and manually triggering the "Deploy Jekyll site to Pages" workflow.
-
-## Release the Docker image
-
-1. Wait for the JAR version you just published to be synced to Maven Central. You can check [here](https://repo1.maven.org/maven2/org/wiremock/wiremock/)
-2. Run the [Release workflow](https://github.com/wiremock/wiremock-docker/actions/workflows/release.yml), with the following parameters:
-    - Branch: `main`
-    - Image version (single-digit suffix like 2.35.0-1): Usually `1` 
-    - Bundled WireMock version: The JAR version just published. You can check [here](https://repo1.maven.org/maven2/org/wiremock/wiremock/)
-3. Update the README manually on Docker Hub (until we get around to automating it).
+## Update the README on Docker Hub
+Update the README manually on Docker Hub (until we get around to automating it).
 
 ## Post an announcement on the WireMock Community Slack
 Announce in the #announcments channel then link to the message from #general.
