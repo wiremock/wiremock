@@ -159,6 +159,10 @@ public abstract class AbstractFileSource implements FileSource {
   }
 
   protected void assertFilePathIsUnderRoot(String path) {
+    if (isUncPathOutsideRoot(path)) {
+      throw new NotAuthorisedException("Access to file " + path + " is not permitted.");
+    }
+
     try {
       String rootPath = rootDirectory.getCanonicalPath();
 
@@ -179,6 +183,18 @@ public abstract class AbstractFileSource implements FileSource {
     } catch (IOException ioe) {
       throw new NotAuthorisedException("File " + path + " cannot be accessed", ioe);
     }
+  }
+
+  // On Windows, canonicalising a UNC path contacts the host it names, so these must be refused
+  // before the canonical path comparison rather than by it.
+  private boolean isUncPathOutsideRoot(String path) {
+    String normalisedPath = path.replace('\\', '/');
+    if (!normalisedPath.startsWith("//")) {
+      return false;
+    }
+
+    String normalisedRoot = rootDirectory.getAbsolutePath().replace('\\', '/');
+    return !normalisedPath.startsWith(normalisedRoot + "/");
   }
 
   private void writeBinaryFileAndTranslateExceptions(byte[] contents, File toFile) {

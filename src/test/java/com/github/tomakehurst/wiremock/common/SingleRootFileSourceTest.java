@@ -306,4 +306,20 @@ public class SingleRootFileSourceTest {
             + uncPath
             + " took long enough to suggest the unroutable host was contacted first");
   }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "\\\\192.0.2.1\\share\\file.txt",
+        "//192.0.2.1/share/file.txt",
+        "\\\\?\\C:\\file.txt"
+      })
+  void rejectsUncStylePathsOnEveryOperatingSystem(String uncPath) {
+    SingleRootFileSource fileSource = new SingleRootFileSource(EXIST_FILES_ROOT_PATH);
+
+    assertThrows(NotAuthorisedException.class, () -> fileSource.getBinaryFileNamed(uncPath));
+    assertThrows(NotAuthorisedException.class, () -> fileSource.getTextFileNamed(uncPath));
+    assertThrows(NotAuthorisedException.class, () -> fileSource.fileExists(uncPath));
+    assertThrows(NotAuthorisedException.class, () -> fileSource.child(uncPath));
+  }
 }
