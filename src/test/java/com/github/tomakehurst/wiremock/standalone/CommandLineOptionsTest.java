@@ -765,6 +765,29 @@ public class CommandLineOptionsTest {
   }
 
   @Test
+  void toStringMasksCredentialsInProxyAllUrl() {
+    String dump =
+        new CommandLineOptions("--proxy-all", "https://proxyuser:s3cr3t@upstream.example.com:8443")
+            .toString();
+
+    assertThat(
+        dump,
+        matchesMultiLine(
+            ".*proxy-all: *https://upstream\\.example\\.com:8443 \\(with credentials\\).*"));
+    assertThat(dump, not(containsString("s3cr3t")));
+    assertThat(dump, not(containsString("proxyuser")));
+  }
+
+  @Test
+  void toStringShowsProxyAllUrlWithoutCredentialsUnchanged() {
+    String dump =
+        new CommandLineOptions("--proxy-all", "https://upstream.example.com:8443").toString();
+
+    assertThat(dump, matchesMultiLine(".*proxy-all: *https://upstream\\.example\\.com:8443\\s.*"));
+    assertThat(dump, not(containsString("with credentials")));
+  }
+
+  @Test
   public void toStringWithTrustAllProxyTargetsWorks() {
     String options =
         new CommandLineOptions("--enable-browser-proxying", "--trust-all-proxy-targets").toString();
