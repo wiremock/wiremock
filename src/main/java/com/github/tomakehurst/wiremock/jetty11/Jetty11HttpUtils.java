@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015-2024 Thomas Akehurst
+ * Copyright (C) 2015-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -95,5 +95,17 @@ public class Jetty11HttpUtils implements JettyHttpUtils {
     } else {
       return false;
     }
+  }
+
+  // Jetty's HttpServletRequest.isSecure() reflects the scheme in the request URI, which the client
+  // chooses, so the connection itself is consulted.
+  @Override
+  public boolean isSecure(HttpServletRequest request) {
+    final Request jettyRequest = Request.getBaseRequest(request);
+    if (jettyRequest == null) {
+      return request.isSecure();
+    }
+
+    return jettyRequest.getHttpChannel().getEndPoint() instanceof SslConnection.DecryptedEndPoint;
   }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015-2025 Thomas Akehurst
+ * Copyright (C) 2015-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.net.Socket;
 import java.nio.channels.SocketChannel;
 import org.eclipse.jetty.ee10.servlet.ServletApiResponse;
+import org.eclipse.jetty.ee10.servlet.ServletContextRequest;
 import org.eclipse.jetty.io.EndPoint;
 import org.eclipse.jetty.io.SelectableChannelEndPoint;
 import org.eclipse.jetty.io.ssl.SslConnection;
@@ -85,5 +86,18 @@ public class Jetty12HttpUtils implements JettyHttpUtils {
   public boolean isBrowserProxyRequest(HttpServletRequest request) {
     return Boolean.TRUE.equals(request.getAttribute(IS_HTTPS_PROXY_REQUEST_ATTRIBUTE))
         || Boolean.TRUE.equals(request.getAttribute(IS_HTTP_PROXY_REQUEST_ATTRIBUTE));
+  }
+
+  // Jetty's HttpServletRequest.isSecure() reflects the scheme in the request URI, which the client
+  // chooses, so the connection itself is consulted.
+  @Override
+  public boolean isSecure(HttpServletRequest request) {
+    try {
+      return ServletContextRequest.getServletContextRequest(request)
+          .getConnectionMetaData()
+          .isSecure();
+    } catch (IllegalStateException notAJettyRequest) {
+      return request.isSecure();
+    }
   }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015-2024 Thomas Akehurst
+ * Copyright (C) 2015-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -90,4 +90,16 @@ public interface JettyHttpUtils {
    * @return {@code true} if is a request isbrowser proxy request, {@code false} otherwise
    */
   boolean isBrowserProxyRequest(HttpServletRequest request);
+
+  /**
+   * Whether the request arrived over a secure (TLS) connection. Implementations should judge this
+   * from the connection where the container's own {@link HttpServletRequest#isSecure()} is derived
+   * from the request URI, which the client supplies.
+   *
+   * @param request {@link HttpServletRequest} instance
+   * @return true if the connection the request arrived on is secure
+   */
+  default boolean isSecure(HttpServletRequest request) {
+    return request.isSecure();
+  }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2024 Thomas Akehurst
+ * Copyright (C) 2011-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -96,6 +96,15 @@ public interface Request {
   Part getPart(String name);
 
   boolean isBrowserProxyRequest();
+
+  /**
+   * Whether the request arrived over a secure (TLS) connection. Unlike {@link #getScheme()} this is
+   * a property of the connection and cannot be influenced by the request line or headers.
+   */
+  @JsonIgnore
+  default boolean isSecure() {
+    return false;
+  }
 
   Optional<Request> getOriginalRequest();
 
