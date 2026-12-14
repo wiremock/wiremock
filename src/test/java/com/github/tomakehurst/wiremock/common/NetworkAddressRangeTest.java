@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Thomas Akehurst
+ * Copyright (C) 2022-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,8 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class NetworkAddressRangeTest {
 
@@ -80,5 +82,25 @@ public class NetworkAddressRangeTest {
   void ipRangeResolvedFromDomainName() {
     NetworkAddressRange exclusion = NetworkAddressRange.of("127.0.0.1-127.0.0.255");
     assertThat(exclusion.isIncluded("localhost"), is(true));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "host.wiremock.org",
+        "HOST.WIREMOCK.ORG",
+        "Host.WireMock.Org",
+        "host.wiremock.org.",
+        "HOST.WIREMOCK.ORG."
+      })
+  void domainNameMatchesRegardlessOfCaseAndTrailingDot(String equivalentName) {
+    assertThat(
+        "*.wiremock.org should include " + equivalentName,
+        NetworkAddressRange.of("*.wiremock.org").isIncluded(equivalentName),
+        is(true));
+    assertThat(
+        "*.WireMock.org. should include " + equivalentName,
+        NetworkAddressRange.of("*.WireMock.org.").isIncluded(equivalentName),
+        is(true));
   }
 }
