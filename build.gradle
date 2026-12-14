@@ -21,7 +21,7 @@ plugins {
   id 'eclipse'
   id 'project-report'
   id 'com.diffplug.spotless' version '6.25.0'
-  id 'com.github.johnrengelman.shadow' version '8.1.1'
+  id 'com.gradleup.shadow' version '8.3.11'
   id "org.sonarqube" version "6.3.1.5724"
   id 'jacoco'
   id "me.champeau.jmh" version "0.7.4"
@@ -355,11 +355,8 @@ publishing {
   components.java.withVariantsFromConfiguration(configurations.testFixturesApiElements) { skip() }
   components.java.withVariantsFromConfiguration(configurations.testFixturesRuntimeElements) { skip() }
 
-  getComponents().withType(AdhocComponentWithVariants).each { c ->
-    c.withVariantsFromConfiguration(project.configurations.shadowRuntimeElements) {
-      skip()
-    }
-  }
+  // Keep the shaded jar out of the main wiremock publication; it is published as wiremock-standalone
+  components.java.withVariantsFromConfiguration(configurations.shadowRuntimeElements) { skip() }
 
   if (JavaVersion.current().isJava11()) {
     publications {
@@ -394,6 +391,13 @@ publishing {
 
 mavenPublishing {
   publishToMavenCentral(true)
+}
+
+// The standalone jar has always been published with a POM only. The com.gradleup.shadow plugin
+// publishes it as a component, which would add Gradle module metadata; keep it POM-only so
+// Gradle consumers continue to resolve it exactly as before.
+tasks.matching { it.name == 'generateMetadataFileForStandaloneJarPublication' }.configureEach {
+  enabled = false
 }
 
 task checkReleasePreconditions {
