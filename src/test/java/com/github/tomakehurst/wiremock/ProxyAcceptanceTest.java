@@ -500,6 +500,51 @@ public class ProxyAcceptanceTest {
   }
 
   @Test
+  void preventsProxyingToExcludedHostnameViaAForwardProxy() {
+    WireMockServer forwardProxy =
+        new WireMockServer(wireMockConfig().dynamicPort().enableBrowserProxying(true));
+    forwardProxy.start();
+    try {
+      init(
+          wireMockConfig()
+              .proxyVia(new ProxySettings("127.0.0.1", forwardProxy.port()))
+              .limitProxyTargets(NetworkAddressRules.builder().deny("localhost").build()));
+
+      register200StubOnProxyAndTarget("/proxy-via");
+
+      WireMockResponse response = testClient.get("/proxy-via");
+
+      assertThat(
+          response.content(),
+          is("The target proxy address is denied in WireMock's configuration."));
+      assertThat(targetService.getAllServeEvents(), hasSize(0));
+    } finally {
+      forwardProxy.stop();
+    }
+  }
+
+  @Test
+  void proxiesToPermittedTargetViaAForwardProxyWhenTargetRulesAreSet() {
+    WireMockServer forwardProxy =
+        new WireMockServer(wireMockConfig().dynamicPort().enableBrowserProxying(true));
+    forwardProxy.start();
+    try {
+      init(
+          wireMockConfig()
+              .proxyVia(new ProxySettings("127.0.0.1", forwardProxy.port()))
+              .limitProxyTargets(
+                  NetworkAddressRules.builder().deny("10.99.99.99").deny("*.denied").build()));
+
+      register200StubOnProxyAndTarget("/proxy-via");
+
+      assertThat(testClient.get("/proxy-via").statusCode(), is(200));
+      assertThat(targetService.getAllServeEvents(), hasSize(1));
+    } finally {
+      forwardProxy.stop();
+    }
+  }
+
+  @Test
   public void canProxyViaAForwardProxyWithCredentials() {
     // Set a proxy host header on the forward proxy to a random value so we can verify the request
     // that hit the target service came from the forward proxy.
