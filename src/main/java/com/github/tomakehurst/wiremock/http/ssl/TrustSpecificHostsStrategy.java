@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020-2021 Thomas Akehurst
+ * Copyright (C) 2020-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,10 +17,14 @@ package com.github.tomakehurst.wiremock.http.ssl;
 
 import java.net.InetAddress;
 import java.net.Socket;
+import java.net.UnknownHostException;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocket;
 
 public class TrustSpecificHostsStrategy implements TrustStrategy {
 
@@ -37,9 +41,38 @@ public class TrustSpecificHostsStrategy implements TrustStrategy {
 
   @Override
   public boolean isTrusted(X509Certificate[] chain, String authType, Socket socket) {
-    InetAddress inetAddress = socket.getInetAddress();
-    return trustedHosts.contains(inetAddress.getHostName())
-        || trustedHosts.contains(inetAddress.getHostAddress());
+    String tlsPeerHost = tlsPeerHostOf(socket);
+    if (tlsPeerHost == null) {
+      return false;
+    }
+
+    if (trustedHosts.contains(tlsPeerHost)) {
+      return true;
+    }
+
+    // Via an upstream proxy the socket is connected to the proxy, so its address says nothing
+    // about the host the TLS session is with.
+    InetAddress connectedAddress = socket.getInetAddress();
+    return isAnAddressOf(tlsPeerHost, connectedAddress)
+        && (trustedHosts.contains(connectedAddress.getHostName())
+            || trustedHosts.contains(connectedAddress.getHostAddress()));
+  }
+
+  private static String tlsPeerHostOf(Socket socket) {
+    if (!(socket instanceof SSLSocket)) {
+      return null;
+    }
+
+    SSLSession handshakeSession = ((SSLSocket) socket).getHandshakeSession();
+    return handshakeSession != null ? handshakeSession.getPeerHost() : null;
+  }
+
+  private static boolean isAnAddressOf(String host, InetAddress address) {
+    try {
+      return Arrays.asList(InetAddress.getAllByName(host)).contains(address);
+    } catch (UnknownHostException e) {
+      return false;
+    }
   }
 
   @Override
