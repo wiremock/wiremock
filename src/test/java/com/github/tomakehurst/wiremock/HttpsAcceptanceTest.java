@@ -18,6 +18,7 @@ package com.github.tomakehurst.wiremock;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static com.github.tomakehurst.wiremock.common.ResourceUtil.getResource;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static com.github.tomakehurst.wiremock.crypto.InMemoryKeyStore.KeyStoreType.JKS;
 import static com.github.tomakehurst.wiremock.testsupport.TestFiles.*;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -27,20 +28,30 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.common.FatalStartupException;
 import com.github.tomakehurst.wiremock.core.Options;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.github.tomakehurst.wiremock.crypto.InMemoryKeyStore;
+import com.github.tomakehurst.wiremock.crypto.Secret;
+import com.github.tomakehurst.wiremock.crypto.X509CertificateSpecification;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.http.client.apache5.ApacheHttpClientFactory;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.ConnectException;
 import java.net.SocketException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collections;
+import java.util.Date;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLHandshakeException;
@@ -270,6 +281,33 @@ class HttpsAcceptanceTest {
         is("HTTPS content"));
   }
 
+  @Test
+  void acceptsClientCertificateWhenTrustStoreIsOnTheClasspath() throws Exception {
+    startServerEnforcingClientCert(KEY_STORE_PATH, TRUST_STORE_NAME, TRUST_STORE_PASSWORD);
+    wireMockServer.stubFor(get("/https-test").willReturn(ok("HTTPS content")));
+
+    assertThat(
+        secureContentFor(url("/https-test"), TRUST_STORE_PATH, TRUST_STORE_PASSWORD),
+        is("HTTPS content"));
+  }
+
+  @Test
+  void rejectsUntrustedClientCertificate(@TempDir Path tempDir) throws Exception {
+    startServerEnforcingClientCert(KEY_STORE_PATH, TRUST_STORE_NAME, TRUST_STORE_PASSWORD);
+    wireMockServer.stubFor(get("/https-test").willReturn(ok("HTTPS content")));
+    String untrustedStorePath = createUntrustedClientStore(tempDir);
+    // With "localhost" the client can retry on another address and report that failure instead
+    String url = "https://127.0.0.1:" + wireMockServer.httpsPort() + "/https-test";
+
+    assertThat(secureContentFor(url, TRUST_STORE_PATH, TRUST_STORE_PASSWORD), is("HTTPS content"));
+
+    Exception exception =
+        assertThrows(
+            Exception.class, () -> secureContentFor(url, untrustedStorePath, TRUST_STORE_PASSWORD));
+    assertThat(exception, anyOf(instanceOf(SSLException.class), instanceOf(SocketException.class)));
+    assertThat(exception, not(instanceOf(ConnectException.class)));
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void acceptsClientCertificateWithDifferentKeyAndTrustStoreTypes(
@@ -443,6 +481,32 @@ class HttpsAcceptanceTest {
 
   private void startServerWithDefaultKeystore() {
     startServerWithKeystore(null);
+  }
+
+  /**
+   * The certificate has the same subject and issuer as the trusted one but a different key. Java
+   * clients only send a certificate whose issuer the server has asked for, so one with any other
+   * issuer would not be sent at all.
+   */
+  private static String createUntrustedClientStore(Path directory) throws Exception {
+    X509Certificate trusted =
+        (X509Certificate) readKeyStore(TRUST_STORE_PATH, TRUST_STORE_PASSWORD).getCertificate("1");
+    KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
+    keyPairGenerator.initialize(2048);
+    KeyPair keyPair = keyPairGenerator.generateKeyPair();
+    X509Certificate untrusted =
+        new X509CertificateSpecification(
+                trusted.getSubjectX500Principal().getName(),
+                trusted.getIssuerX500Principal().getName(),
+                Date.from(Instant.now().minus(Duration.ofDays(1))),
+                Date.from(Instant.now().plus(Duration.ofDays(1))))
+            .certificateFor(keyPair);
+
+    InMemoryKeyStore keyStore = new InMemoryKeyStore(JKS, new Secret(TRUST_STORE_PASSWORD));
+    keyStore.addPrivateKey("untrusted", keyPair, untrusted);
+    Path path = directory.resolve("untrusted-client.jks");
+    keyStore.saveAs(path.toFile());
+    return path.toString();
   }
 
   static String secureContentFor(String url, String clientTrustStore, String trustStorePassword)
