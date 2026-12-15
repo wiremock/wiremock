@@ -194,7 +194,7 @@ allprojects {
     mavenCentral()
   }
 
-  version = '3.13.2'
+  version = '3.13.3'
 
   compileJava {
     options.encoding = 'UTF-8'
