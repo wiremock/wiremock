@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2020-2021 Thomas Akehurst
+ * Copyright (C) 2020-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,15 +34,10 @@ import java.security.spec.InvalidKeySpecException;
 import java.security.spec.RSAPublicKeySpec;
 import javax.net.ssl.*;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledForJreRange;
-import org.junit.jupiter.api.condition.JRE;
 
 public class CertificateGeneratingX509ExtendedKeyManagerChooseEngineServerAliasTest {
 
   @Test
-  @DisabledForJreRange(
-      min = JRE.JAVA_17,
-      disabledReason = "does not support generating certificates at runtime")
   public void generatesAndReturnsNewAliasForWorkingPrivateKey() throws Exception {
 
     KeyStore keyStore = readKeyStore(KEY_STORE_WITH_CA_PATH, "password");
