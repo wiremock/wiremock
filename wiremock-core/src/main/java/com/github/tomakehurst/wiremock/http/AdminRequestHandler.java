@@ -28,6 +28,7 @@ import com.github.tomakehurst.wiremock.core.Admin;
 import com.github.tomakehurst.wiremock.extension.requestfilter.RequestFilter;
 import com.github.tomakehurst.wiremock.extension.requestfilter.RequestFilterV2;
 import com.github.tomakehurst.wiremock.security.Authenticator;
+import com.github.tomakehurst.wiremock.security.NotAuthorisedException;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import java.util.List;
 import java.util.Set;
@@ -106,6 +107,9 @@ public class AdminRequestHandler extends AbstractRequestHandler {
     } catch (NotPermittedException npe) {
       return initialServeEvent.withResponseDefinition(
           ResponseDefinition.notPermitted(npe.getErrors()));
+    } catch (NotAuthorisedException e) {
+      return initialServeEvent.withResponseDefinition(
+          ResponseDefinition.notPermitted("Access to this file is not permitted"));
     } catch (ConflictException ce) {
       return initialServeEvent.withResponseDefinition(ResponseDefinition.conflict(ce.getErrors()));
     } catch (Throwable t) {

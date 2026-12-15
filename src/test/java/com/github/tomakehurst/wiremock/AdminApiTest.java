@@ -931,6 +931,20 @@ class AdminApiTest extends AcceptanceTestBase {
   }
 
   @Test
+  void getStubFileOutsideFilesRootIsForbidden() {
+    String outsideRoot =
+        Paths.get("..", "not-under-root")
+            .toAbsolutePath()
+            .normalize()
+            .toString()
+            .replace('\\', '/');
+
+    WireMockResponse response = testClient.get("/__admin/files/" + outsideRoot);
+
+    assertThat(response.statusCode(), is(403));
+  }
+
+  @Test
   void listStubFiles() {
     FileSource fileSource = wireMockServer.getOptions().filesRoot().child(FILES_ROOT);
     fileSource.createIfNecessary();
