@@ -66,9 +66,10 @@ public class SslContexts {
   private static void setupClientAuth(
       SslContextFactory.Server sslContextFactory, HttpsSettings httpsSettings) {
     if (httpsSettings.hasTrustStore()) {
-      sslContextFactory.setTrustStorePath(httpsSettings.trustStorePath());
-      sslContextFactory.setTrustStorePassword(httpsSettings.trustStorePassword());
-      sslContextFactory.setTrustStoreType(httpsSettings.trustStoreType());
+      KeyStoreSettings trustStore = httpsSettings.trustStore();
+      sslContextFactory.setTrustStore(trustStore.loadStore());
+      sslContextFactory.setTrustStorePassword(trustStore.password());
+      sslContextFactory.setTrustStoreType(trustStore.type());
     }
     sslContextFactory.setNeedClientAuth(httpsSettings.needClientAuth());
   }

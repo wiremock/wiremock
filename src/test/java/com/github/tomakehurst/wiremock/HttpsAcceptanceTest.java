@@ -270,6 +270,16 @@ class HttpsAcceptanceTest {
         is("HTTPS content"));
   }
 
+  @Test
+  void acceptsClientCertificateWhenTrustStoreIsOnTheClasspath() throws Exception {
+    startServerEnforcingClientCert(KEY_STORE_PATH, TRUST_STORE_NAME, TRUST_STORE_PASSWORD);
+    wireMockServer.stubFor(get("/https-test").willReturn(ok("HTTPS content")));
+
+    assertThat(
+        secureContentFor(url("/https-test"), TRUST_STORE_PATH, TRUST_STORE_PASSWORD),
+        is("HTTPS content"));
+  }
+
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void acceptsClientCertificateWithDifferentKeyAndTrustStoreTypes(
