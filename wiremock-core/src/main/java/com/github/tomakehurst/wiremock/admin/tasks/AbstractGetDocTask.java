@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2025 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@ package com.github.tomakehurst.wiremock.admin.tasks;
 
 import static com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder.responseDefinition;
 import static com.github.tomakehurst.wiremock.common.ContentTypes.CONTENT_TYPE;
-import static com.github.tomakehurst.wiremock.common.ResourceUtil.getResource;
+import static com.github.tomakehurst.wiremock.common.ResourceUtil.getLoader;
 
 import com.github.tomakehurst.wiremock.admin.AdminTask;
 import com.github.tomakehurst.wiremock.common.url.PathParams;
@@ -26,13 +26,17 @@ import com.github.tomakehurst.wiremock.http.ResponseDefinition;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URL;
 
 public abstract class AbstractGetDocTask implements AdminTask {
 
   @Override
   public ResponseDefinition execute(Admin admin, ServeEvent serveEvent, PathParams pathParams) {
-    try (InputStream inputStream =
-        getResource(AbstractGetDocTask.class, getFilePath()).openStream()) {
+    URL doc = getLoader(AbstractGetDocTask.class).getResource(getFilePath());
+    if (doc == null) {
+      return ResponseDefinition.notFound();
+    }
+    try (InputStream inputStream = doc.openStream()) {
       byte[] content = inputStream.readAllBytes();
       return responseDefinition()
           .withStatus(200)
