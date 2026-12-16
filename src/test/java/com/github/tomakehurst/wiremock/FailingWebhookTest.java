@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2025 Thomas Akehurst
+ * Copyright (C) 2021-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static com.github.tomakehurst.wiremock.http.RequestMethod.POST;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -168,6 +169,89 @@ public class FailingWebhookTest extends WebhooksAcceptanceTest {
             "body", "{ \"result\": \"ERROR\" }");
     assertSubEvent(subEvents.get(0), WEBHOOK_REQUEST_SUB_EVENT_NAME, expectedRequestEntries);
     assertSubEvent(subEvents.get(1), SubEvent.ERROR, "Connection refused");
+  }
+
+  @Test
+  void webhookWithoutParametersAddsSubEventSayingUrlIsRequired() {
+    client = new WireMockTestClient(fakeHttpClientFactoryExtension.getPort());
+    client.postJson(
+        "/__admin/mappings",
+        // language=json
+        """
+        {
+          "request": { "method": "POST", "url": "/no-parameters" },
+          "response": { "status": 200 },
+          "serveEventListeners": [{ "name": "webhook" }]
+        }
+        """);
+
+    client.post("/no-parameters");
+
+    assertConfigurationErrorSubEvent("Webhook URL is required");
+  }
+
+  @Test
+  void webhookWithoutMethodAddsSubEventSayingMethodIsRequired() {
+    client = new WireMockTestClient(fakeHttpClientFactoryExtension.getPort());
+    client.postJson(
+        "/__admin/mappings",
+        // language=json
+        """
+        {
+          "request": { "method": "POST", "url": "/no-method" },
+          "response": { "status": 200 },
+          "serveEventListeners": [
+            {
+              "name": "webhook",
+              "parameters": { "url": "http://localhost/callback" }
+            }
+          ]
+        }
+        """);
+
+    client.post("/no-method");
+
+    assertConfigurationErrorSubEvent("Webhook method is required");
+  }
+
+  @Test
+  void webhookUrlTemplatedToBlankAddsSubEventSayingUrlIsBlank() {
+    client = new WireMockTestClient(fakeHttpClientFactoryExtension.getPort());
+    client.postJson(
+        "/__admin/mappings",
+        // language=json
+        """
+        {
+          "request": { "method": "POST", "url": "/blank-url" },
+          "response": { "status": 200 },
+          "serveEventListeners": [
+            {
+              "name": "webhook",
+              "parameters": { "method": "POST", "url": "{{originalRequest.headers.X-Callback}}" }
+            }
+          ]
+        }
+        """);
+
+    client.post("/blank-url");
+
+    assertConfigurationErrorSubEvent(
+        "Webhook URL is blank after templating {{originalRequest.headers.X-Callback}}");
+  }
+
+  private void assertConfigurationErrorSubEvent(String reason) {
+    List<SubEvent> subEvents =
+        await()
+            .until(
+                () ->
+                    new ArrayList<>(
+                        fakeHttpClientFactoryExtension.getAllServeEvents().get(0).getSubEvents()),
+                hasSize(1));
+    SubEvent subEvent = subEvents.get(0);
+    assertThat(subEvent.getType(), is(SubEvent.ERROR));
+    assertThat(
+        subEvent.getData().get("message"),
+        is("Exception thrown while configuring webhook: " + reason));
   }
 
   public static class FakeHttpClientFactory implements HttpClientFactory {
