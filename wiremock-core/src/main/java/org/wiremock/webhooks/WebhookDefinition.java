@@ -50,7 +50,9 @@ public class WebhookDefinition {
   private Parameters parameters;
 
   public static WebhookDefinition from(Parameters parameters) {
-    return Json.mapToObject(parameters, WebhookDefinition.class).withExtraParameters(parameters);
+    Parameters nonNullParameters = parameters != null ? parameters : Parameters.empty();
+    return Json.mapToObject(nonNullParameters, WebhookDefinition.class)
+        .withExtraParameters(nonNullParameters);
   }
 
   @JsonCreator
