@@ -152,8 +152,8 @@ public class Webhooks extends PostServeAction implements ServeEventListener {
 
     WebhookDefinition renderedWebhookDefinition =
         webhookDefinition
-            .withUrl(renderUrl(model, webhookDefinition.getUrl()))
-            .withMethod(renderTemplate(model, webhookDefinition.getMethod()))
+            .withUrl(renderRequired(model, "URL", webhookDefinition.getUrl()))
+            .withMethod(renderRequired(model, "method", webhookDefinition.getMethod()))
             .withHeaders(
                 webhookDefinition.getHeaders().all().stream()
                     .map(
@@ -173,15 +173,16 @@ public class Webhooks extends PostServeAction implements ServeEventListener {
     return renderedWebhookDefinition;
   }
 
-  private String renderUrl(Object context, String urlTemplate) {
-    if (urlTemplate == null || urlTemplate.isBlank()) {
-      throw new IllegalArgumentException("Webhook URL is required");
+  private String renderRequired(Object context, String name, String template) {
+    if (template == null || template.isBlank()) {
+      throw new IllegalArgumentException("Webhook " + name + " is required");
     }
-    String url = renderTemplate(context, urlTemplate);
-    if (url.isBlank()) {
-      throw new IllegalArgumentException("Webhook URL is blank after templating " + urlTemplate);
+    String rendered = renderTemplate(context, template);
+    if (rendered.isBlank()) {
+      throw new IllegalArgumentException(
+          "Webhook " + name + " is blank after templating " + template);
     }
-    return url;
+    return rendered;
   }
 
   private String renderTemplate(Object context, String value) {

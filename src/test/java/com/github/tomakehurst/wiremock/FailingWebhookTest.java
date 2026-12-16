@@ -191,6 +191,30 @@ public class FailingWebhookTest extends WebhooksAcceptanceTest {
   }
 
   @Test
+  void webhookWithoutMethodAddsSubEventSayingMethodIsRequired() {
+    client = new WireMockTestClient(fakeHttpClientFactoryExtension.getPort());
+    client.postJson(
+        "/__admin/mappings",
+        // language=json
+        """
+        {
+          "request": { "method": "POST", "url": "/no-method" },
+          "response": { "status": 200 },
+          "serveEventListeners": [
+            {
+              "name": "webhook",
+              "parameters": { "url": "http://localhost/callback" }
+            }
+          ]
+        }
+        """);
+
+    client.post("/no-method");
+
+    assertConfigurationErrorSubEvent("Webhook method is required");
+  }
+
+  @Test
   void webhookUrlTemplatedToBlankAddsSubEventSayingUrlIsBlank() {
     client = new WireMockTestClient(fakeHttpClientFactoryExtension.getPort());
     client.postJson(
