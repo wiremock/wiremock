@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2019-2025 Thomas Akehurst
+ * Copyright (C) 2019-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,8 +15,8 @@
  */
 package com.github.tomakehurst.wiremock.http.multipart;
 
-import static com.github.tomakehurst.wiremock.common.Exceptions.throwUnchecked;
 import static com.github.tomakehurst.wiremock.http.multipart.FileItemPartAdapter.TO_PARTS;
+import static java.util.Collections.emptyList;
 
 import com.github.tomakehurst.wiremock.http.HttpHeader;
 import com.github.tomakehurst.wiremock.http.HttpHeaders;
@@ -54,7 +54,7 @@ public class PartParser {
       List<FileItem> items = upload.parseRequest(uploadContext);
       return items.stream().map(TO_PARTS).collect(Collectors.toList());
     } catch (FileUploadException e) {
-      return throwUnchecked(e, Collection.class);
+      return emptyList();
     }
   }
 
