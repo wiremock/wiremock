@@ -42,9 +42,11 @@ import com.github.tomakehurst.wiremock.jetty.ssl.SslContexts;
 import com.github.tomakehurst.wiremock.message.MessageStubRequestHandler;
 import jakarta.servlet.DispatcherType;
 import java.net.InetAddress;
+import java.net.URI;
 import java.time.Duration;
 import java.util.*;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import org.eclipse.jetty.alpn.server.ALPNServerConnectionFactory;
 import org.eclipse.jetty.ee11.servlet.*;
 import org.eclipse.jetty.ee11.websocket.server.config.JettyWebSocketServletContainerInitializer;
@@ -57,6 +59,7 @@ import org.eclipse.jetty.server.*;
 import org.eclipse.jetty.server.handler.CrossOriginHandler;
 import org.eclipse.jetty.server.handler.gzip.GzipHandler;
 import org.eclipse.jetty.util.Callback;
+import org.eclipse.jetty.util.component.LifeCycle;
 import org.eclipse.jetty.util.resource.Resource;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.util.resource.Resources;
@@ -271,6 +274,7 @@ public class Jetty12HttpServer extends JettyHttpServer {
     Resource assetsResource = ResourceFactory.of(adminContext).newClassLoaderResource("assets");
     if (Resources.isReadable(assetsResource)) {
       adminContext.setBaseResource(assetsResource);
+      adminContext.addEventListener(new BaseResourceRemounter(adminContext));
     }
 
     adminContext.setWelcomeFiles(new String[] {"index.html", "index.jsp"});
@@ -450,6 +454,39 @@ public class Jetty12HttpServer extends JettyHttpServer {
         return false;
       }
       return super.handle(request, response, callback);
+    }
+  }
+
+  /**
+   * Jetty unmounts jars when the context that mounted them stops, so a base resource inside a jar
+   * has to be mounted again when the context is restarted.
+   */
+  private static class BaseResourceRemounter implements LifeCycle.Listener {
+
+    private final ServletContextHandler context;
+    private final List<URI> uris;
+    private Resource mounted;
+    private boolean unmounted = false;
+
+    BaseResourceRemounter(ServletContextHandler context) {
+      this.context = context;
+      this.mounted = context.getBaseResource();
+      this.uris = StreamSupport.stream(mounted.spliterator(), false).map(Resource::getURI).toList();
+    }
+
+    @Override
+    public void lifeCycleStarting(LifeCycle event) {
+      boolean replacedBySubclass = context.getBaseResource() != mounted;
+      if (unmounted && !replacedBySubclass) {
+        mounted = ResourceFactory.of(context).newResource(uris);
+        context.setBaseResource(mounted);
+        unmounted = false;
+      }
+    }
+
+    @Override
+    public void lifeCycleStopped(LifeCycle event) {
+      unmounted = true;
     }
   }
 }
