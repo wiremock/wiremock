@@ -133,7 +133,8 @@ public class MessageTemplateTransformer implements MessageActionTransformer {
             transformHeaders(original.getMessage().getHeaders(), model)),
         original.getChannelTarget(),
         original.getTransformers(),
-        original.getTransformerParameters());
+        original.getTransformerParameters(),
+        original.getDelayMillis());
   }
 
   public static class MessageTemplateModel {

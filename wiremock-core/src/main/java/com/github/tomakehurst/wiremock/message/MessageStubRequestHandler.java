@@ -33,6 +33,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ScheduledExecutorService;
+import org.jspecify.annotations.Nullable;
 
 public class MessageStubRequestHandler {
 
@@ -43,6 +45,7 @@ public class MessageStubRequestHandler {
   private final List<MessageActionTransformer> actionTransformers;
   private final Map<String, RequestMatcherExtension> customMatchers;
   private final Map<String, MessageServeEventListener> serveEventListeners;
+  private final ScheduledExecutorService actionScheduler;
 
   public MessageStubRequestHandler(
       MessageStubMappings messageStubMappings,
@@ -69,6 +72,26 @@ public class MessageStubRequestHandler {
       List<MessageActionTransformer> actionTransformers,
       Map<String, RequestMatcherExtension> customMatchers,
       Map<String, MessageServeEventListener> serveEventListeners) {
+    this(
+        messageStubMappings,
+        messageChannels,
+        messageJournal,
+        stores,
+        actionTransformers,
+        customMatchers,
+        serveEventListeners,
+        null);
+  }
+
+  public MessageStubRequestHandler(
+      MessageStubMappings messageStubMappings,
+      MessageChannels messageChannels,
+      MessageJournal messageJournal,
+      Stores stores,
+      List<MessageActionTransformer> actionTransformers,
+      Map<String, RequestMatcherExtension> customMatchers,
+      Map<String, MessageServeEventListener> serveEventListeners,
+      @Nullable ScheduledExecutorService actionScheduler) {
     this.messageStubMappings = messageStubMappings;
     this.messageChannels = messageChannels;
     this.messageJournal = messageJournal;
@@ -78,6 +101,7 @@ public class MessageStubRequestHandler {
     this.customMatchers = customMatchers != null ? customMatchers : Collections.emptyMap();
     this.serveEventListeners =
         serveEventListeners != null ? serveEventListeners : Collections.emptyMap();
+    this.actionScheduler = actionScheduler;
   }
 
   public void processTextMessage(MessageChannel channel, String text) {
@@ -141,6 +165,16 @@ public class MessageStubRequestHandler {
   }
 
   private void executeSendMessageAction(
+      SendMessageAction action,
+      MessageChannel originatingChannel,
+      List<MessageServeEventListenerDefinition> listenerDefinitions) {
+    MessageActionScheduling.runAfter(
+        action.getDelayMillis(),
+        actionScheduler,
+        () -> dispatch(action, originatingChannel, listenerDefinitions));
+  }
+
+  private void dispatch(
       SendMessageAction action,
       MessageChannel originatingChannel,
       List<MessageServeEventListenerDefinition> listenerDefinitions) {

@@ -25,10 +25,13 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.matching.RequestPatternBuilder.newRequestPattern;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static net.javacrumbs.jsonunit.JsonMatchers.jsonEquals;
+import static net.javacrumbs.jsonunit.JsonMatchers.jsonPartEquals;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
@@ -194,6 +197,72 @@ public class MessageSerializationTest {
     IncomingMessageTrigger trigger = (IncomingMessageTrigger) deserialized.getTrigger();
     assertThat(trigger.getInitiatingRequestPattern().getUrl(), is("/round-trip"));
     assertThat(deserialized.getActions().size(), is(1));
+  }
+
+  @Test
+  void sendMessageActionSerializesItsDelay() {
+    MessageStubMapping stub =
+        MessageStubMapping.builder()
+            .withName("Delayed stub")
+            .withBody(equalTo("subscribe"))
+            .triggersAction(sendMessage("update").withDelay(400).onOriginatingChannel())
+            .build();
+
+    String json = Json.write(stub);
+
+    assertThat(json, jsonPartEquals("actions[0].delayMillis", 400));
+  }
+
+  @Test
+  void sendMessageActionOmitsAnAbsentDelay() {
+    MessageStubMapping stub =
+        MessageStubMapping.builder()
+            .withName("Immediate stub")
+            .withBody(equalTo("ping"))
+            .triggersAction(SendMessageAction.toOriginatingChannel("pong"))
+            .build();
+
+    String json = Json.write(stub);
+
+    assertThat(json, not(containsString("delayMillis")));
+  }
+
+  @Test
+  void sendMessageActionDeserializesItsDelay() {
+    String json =
+        // language=JSON
+        """
+        {
+          "id": "d8e8fca2-dc0f-11db-8314-0800200c9a66",
+          "trigger": {
+            "message": {
+              "body": {
+                "equalTo": "subscribe"
+              }
+            }
+          },
+          "actions": [
+            {
+              "type": "send",
+              "message": {
+                "body": "update"
+              },
+              "channelTarget": {
+                "type": "originating"
+              },
+              "delayMillis": 250
+            }
+          ]
+        }
+        """;
+
+    MessageStubMapping stub = Json.read(json, MessageStubMapping.class);
+
+    assertThat(stub.getActions().size(), is(1));
+    SendMessageAction action = (SendMessageAction) stub.getActions().get(0);
+    assertThat(action.getDelayMillis(), is(250L));
+    assertThat(action.isDelayed(), is(true));
+    assertThat(action, is(sendMessage("update").withDelay(250).onOriginatingChannel()));
   }
 
   @Test
