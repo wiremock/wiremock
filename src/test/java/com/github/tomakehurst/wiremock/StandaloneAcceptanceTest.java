@@ -568,6 +568,32 @@ public class StandaloneAcceptanceTest extends AcceptanceTestBase {
     assertThat(mappingsDirectory, containsExactlyOneFileWithNameContaining("named-stuff-here"));
   }
 
+  @Test
+  void doesNotEscapeTemplateOutputByDefault() {
+    startRunner();
+    stubFor(
+        post("/template-escaping")
+            .willReturn(ok("{{request.body}}").withTransformers("response-template")));
+
+    WireMockResponse response =
+        testClient.postWithBody("/template-escaping", "<b>'quotes'</b>", "text/plain");
+
+    assertThat(response.content(), is("<b>'quotes'</b>"));
+  }
+
+  @Test
+  void escapesTemplateOutputWhenTemplateEscapingIsEnabled() {
+    startRunner("--enable-template-escaping");
+    stubFor(
+        post("/template-escaping")
+            .willReturn(ok("{{request.body}}").withTransformers("response-template")));
+
+    WireMockResponse response =
+        testClient.postWithBody("/template-escaping", "<b>'quotes'</b>", "text/plain");
+
+    assertThat(response.content(), is("&lt;b&gt;&#x27;quotes&#x27;&lt;/b&gt;"));
+  }
+
   private String contentsOfFirstFileNamedLike(String namePart) throws IOException {
     return Files.readString(
         requireNonNull(firstFileWithNameLike(mappingsDirectory, namePart)).toPath());
