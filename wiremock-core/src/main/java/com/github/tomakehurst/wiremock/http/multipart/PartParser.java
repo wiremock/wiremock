@@ -15,6 +15,7 @@
  */
 package com.github.tomakehurst.wiremock.http.multipart;
 
+import static com.github.tomakehurst.wiremock.common.LocalNotifier.notifier;
 import static com.github.tomakehurst.wiremock.http.multipart.FileItemPartAdapter.TO_PARTS;
 import static java.util.Collections.emptyList;
 
@@ -54,6 +55,7 @@ public class PartParser {
       List<FileItem> items = upload.parseRequest(uploadContext);
       return items.stream().map(TO_PARTS).collect(Collectors.toList());
     } catch (FileUploadException e) {
+      notifier().info("Multipart request body could not be parsed: " + e.getMessage());
       return emptyList();
     }
   }
