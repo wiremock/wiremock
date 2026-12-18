@@ -13,6 +13,8 @@ updates:
     - dependency-name: "com.github.jknack:handlebars-helpers"
       versions: [ "4.6.0" ]
       update-types: [ "version-update:semver-major" ]
+    - dependency-name: "com.google.errorprone:*"
+      versions: [ "[2.43.0,)" ]
 
 - package-ecosystem: gradle
   directory: "/wiremock-url"
