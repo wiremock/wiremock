@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2024 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -58,6 +58,25 @@ public class SubServeEventsAcceptanceTest extends AcceptanceTestBase {
         failedJsonParseWarning.getDataAs(Errors.class).getErrors().stream().findFirst().get();
     assertThat(
         error.getDetail(), containsString("Unexpected end-of-input within/between Object entries"));
+  }
+
+  @Test
+  void anUnparseableMultipartBodyIsReportedOnceAsAnErrorSubEvent() {
+    wm.stubFor(
+        post("/multipart").withMultipartRequestBody(aMultipart().withName("one")).willReturn(ok()));
+    wm.stubFor(
+        post("/multipart").withMultipartRequestBody(aMultipart().withName("two")).willReturn(ok()));
+
+    testClient.postWithBody("/multipart", "not multipart", "multipart/form-data");
+
+    ServeEvent serveEvent = wm.getAllServeEvents().get(0);
+    assertThat(
+        serveEvent.getSubEvents().stream()
+            .filter(sub -> sub.getType().equals(SubEvent.ERROR))
+            .map(sub -> sub.getData().get("message"))
+            .toList(),
+        contains(
+            "Request has a multipart Content-Type but its body could not be parsed into parts"));
   }
 
   @Test

@@ -41,6 +41,7 @@ import com.github.tomakehurst.wiremock.http.Request;
 import com.github.tomakehurst.wiremock.http.RequestMethod;
 import com.github.tomakehurst.wiremock.http.RequestPathParamsDecorator;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import com.github.tomakehurst.wiremock.stubbing.SubEvent;
 import com.google.common.collect.ImmutableMap;
 import java.util.*;
 import java.util.function.Consumer;
@@ -378,13 +379,22 @@ public class RequestPattern implements NamedValueMatcher<Request> {
   private MatchResult allMultipartPatternsMatch(final Request request) {
     if (!multipartPatterns.isEmpty()) {
       if (!request.isMultipart()) {
-        return MatchResult.noMatch();
+        return hasMultipartContentType(request)
+            ? MatchResult.noMatch(
+                SubEvent.error(
+                    "Request has a multipart Content-Type but its body could not be parsed into parts"))
+            : MatchResult.noMatch();
       }
       return MatchResult.aggregate(
           multipartPatterns.stream().map(pattern -> pattern.match(request)).collect(toList()));
     }
 
     return MatchResult.exactMatch();
+  }
+
+  private static boolean hasMultipartContentType(Request request) {
+    String mimeType = request.contentTypeHeader().mimeTypePart();
+    return mimeType != null && mimeType.trim().toLowerCase(Locale.ROOT).startsWith("multipart/");
   }
 
   public boolean isMatchedBy(Request request, Map<String, RequestMatcherExtension> customMatchers) {

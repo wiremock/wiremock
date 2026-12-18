@@ -111,6 +111,46 @@ public class MultipartBodyMatchingAcceptanceTest extends AcceptanceTestBase {
     assertThat(response.getCode(), is(404));
   }
 
+  @Test
+  public void treatsAMultipartRequestWithNoBoundaryAsHavingNoParts() throws Exception {
+    stubFor(
+        post("/no-boundary-multipart")
+            .withMultipartRequestBody(aMultipart().withName("bits").withBody(matching(".*")))
+            .willReturn(ok()));
+    stubFor(post("/no-boundary-multipart").atPriority(10).willReturn(status(202)));
+
+    ClassicHttpRequest request =
+        ClassicRequestBuilder.post(wireMockServer.baseUrl() + "/no-boundary-multipart")
+            .setHeader("Content-Type", "multipart/form-data")
+            .setEntity(new StringEntity("x"))
+            .build();
+
+    ClassicHttpResponse response = httpClient.execute(request);
+
+    assertThat(EntityUtils.toString(response.getEntity()), response.getCode(), is(202));
+  }
+
+  @Test
+  public void treatsAMalformedMultipartRequestAsHavingNoParts() throws Exception {
+    stubFor(
+        post("/malformed-multipart")
+            .withMultipartRequestBody(aMultipart().withName("bits").withBody(matching(".*")))
+            .willReturn(ok()));
+    stubFor(post("/malformed-multipart").atPriority(10).willReturn(status(202)));
+
+    ClassicHttpRequest request =
+        ClassicRequestBuilder.post(wireMockServer.baseUrl() + "/malformed-multipart")
+            .setHeader("Content-Type", "multipart/form-data; boundary=abc")
+            .setEntity(
+                new StringEntity(
+                    "--abc\r\nContent-Disposition: form-data; name=\"bits\"\r\n\r\ntruncated"))
+            .build();
+
+    ClassicHttpResponse response = httpClient.execute(request);
+
+    assertThat(EntityUtils.toString(response.getEntity()), response.getCode(), is(202));
+  }
+
   /**
    * @see <a href="https://github.com/tomakehurst/wiremock/issues/1047">#1047</a>
    */
