@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2025 Thomas Akehurst
+ * Copyright (C) 2018-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,6 @@ public class RemoveStubMappingsByMetadataTask implements AdminTask {
   public ResponseDefinition execute(Admin admin, ServeEvent serveEvent, PathParams pathParams) {
     StringValuePattern pattern =
         Json.read(serveEvent.getRequest().getBodyAsString(), StringValuePattern.class);
-    admin.removeStubsByMetadata(pattern);
-    return ResponseDefinition.okEmptyJson();
+    return ResponseDefinition.okForJson(admin.removeStubsByMetadataSkippingDerived(pattern));
   }
 }

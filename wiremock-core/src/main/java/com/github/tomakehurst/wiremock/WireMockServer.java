@@ -49,6 +49,7 @@ import com.github.tomakehurst.wiremock.recording.RecordingStatusResult;
 import com.github.tomakehurst.wiremock.recording.SnapshotRecordResult;
 import com.github.tomakehurst.wiremock.standalone.MappingsLoader;
 import com.github.tomakehurst.wiremock.store.Stores;
+import com.github.tomakehurst.wiremock.stubbing.DerivedStubLayers;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.stubbing.StubImport;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
@@ -592,6 +593,28 @@ public class WireMockServer implements Container, Stubbing, Admin {
   @Override
   public void removeStubMappings(List<StubMapping> stubMappings) {
     wireMockApp.removeStubMappings(stubMappings);
+  }
+
+  @Override
+  public RemoveStubMappingsResult removeStubMappingsSkippingDerived(
+      List<StubMapping> stubMappings) {
+    return wireMockApp.removeStubMappingsSkippingDerived(stubMappings);
+  }
+
+  @Override
+  public RemoveStubMappingsResult removeStubsByMetadataSkippingDerived(StringValuePattern pattern) {
+    return wireMockApp.removeStubsByMetadataSkippingDerived(pattern);
+  }
+
+  @Override
+  public RemoveStubMappingsResult removeMessageStubsByMetadataSkippingDerived(
+      StringValuePattern pattern) {
+    return wireMockApp.removeMessageStubsByMetadataSkippingDerived(pattern);
+  }
+
+  @Override
+  public DerivedStubLayers getDerivedStubLayers() {
+    return wireMockApp.getDerivedStubLayers();
   }
 
   @Override
