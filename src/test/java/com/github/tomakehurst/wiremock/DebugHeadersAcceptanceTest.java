@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018-2025 Thomas Akehurst
+ * Copyright (C) 2018-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,13 +19,18 @@ import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.ok;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.github.tomakehurst.wiremock.testsupport.WireMockResponse;
+import com.github.tomakehurst.wiremock.testsupport.WireMockTestClient;
 import java.util.UUID;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 public class DebugHeadersAcceptanceTest extends AcceptanceTestBase {
 
@@ -67,5 +72,26 @@ public class DebugHeadersAcceptanceTest extends AcceptanceTestBase {
 
     WireMockResponse response = testClient.get("/the-match");
     assertThat(response.firstHeader("Matched-Stub-Name"), is("start ?????? ?? ??? end"));
+  }
+
+  @Nested
+  class MatchedStubHeadersDisabled {
+
+    @RegisterExtension
+    public WireMockExtension wm =
+        WireMockExtension.newInstance()
+            .options(wireMockConfig().dynamicPort().matchedStubHeadersDisabled(true))
+            .build();
+
+    @Test
+    public void doesNotReturnEitherHeaderWhenDisabled() {
+      wm.stubFor(get("/the-match").withName("My Stub").willReturn(ok()));
+
+      WireMockResponse response = new WireMockTestClient(wm.getPort()).get("/the-match");
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(response.firstHeader("Matched-Stub-Id"), nullValue());
+      assertThat(response.firstHeader("Matched-Stub-Name"), nullValue());
+    }
   }
 }

@@ -39,6 +39,7 @@ public class StubResponseRenderer implements ResponseRenderer {
   private final List<ResponseTransformer> responseTransformers;
   private final List<ResponseTransformerV2> v2ResponseTransformers;
   private final Stores stores;
+  private final boolean matchedStubHeadersDisabled;
 
   public StubResponseRenderer(
       BlobStore filesBlobStore,
@@ -46,12 +47,14 @@ public class StubResponseRenderer implements ResponseRenderer {
       ProxyResponseRenderer proxyResponseRenderer,
       List<ResponseTransformer> responseTransformers,
       List<ResponseTransformerV2> v2ResponseTransformers,
-      Stores stores) {
+      Stores stores,
+      boolean matchedStubHeadersDisabled) {
     this.settingsStore = settingsStore;
     this.proxyResponseRenderer = proxyResponseRenderer;
     this.responseTransformers = responseTransformers;
     this.v2ResponseTransformers = v2ResponseTransformers;
     this.stores = stores;
+    this.matchedStubHeadersDisabled = matchedStubHeadersDisabled;
     this.filesFileSource = new BlobStoreFileSource(filesBlobStore);
   }
 
@@ -126,7 +129,7 @@ public class StubResponseRenderer implements ResponseRenderer {
 
     HttpHeaders headers = responseDefinition.getHeaders();
     StubMapping stubMapping = serveEvent.getStubMapping();
-    if (serveEvent.getWasMatched() && stubMapping != null) {
+    if (!matchedStubHeadersDisabled && serveEvent.getWasMatched() && stubMapping != null) {
       headers =
           getFirstNonNull(headers, new HttpHeaders())
               .plus(new HttpHeader("Matched-Stub-Id", stubMapping.getId().toString()));
