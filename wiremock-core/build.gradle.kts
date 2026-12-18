@@ -141,8 +141,8 @@ val japicmpBaselineJar by configurations.creating {
 }
 
 dependencies {
-    japicmpBaseline("org.wiremock:wiremock:3.13.2")
-    japicmpBaselineJar("org.wiremock:wiremock:3.13.2") {
+    japicmpBaseline("org.wiremock:wiremock:3.13.3")
+    japicmpBaselineJar("org.wiremock:wiremock:3.13.3") {
         isTransitive = false
     }
 }
