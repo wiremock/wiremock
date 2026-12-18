@@ -778,6 +778,45 @@ public class SseAcceptanceTest extends AcceptanceTestBase {
   }
 
   @Test
+  void delayedSseActionFromAnHttpTriggerIsSentAfterTheImmediateOne() throws Exception {
+    stubFor(get(urlEqualTo("/delayed-stream")).willReturn(aResponse().openSseChannel()));
+    stubFor(get(urlEqualTo("/delayed-trigger")).willReturn(ok("triggered")));
+
+    messageStubFor(
+        message()
+            .withName("ack then update")
+            .triggeredByHttpRequest(newRequestPattern().withUrl(urlPathEqualTo("/delayed-trigger")))
+            .willTriggerActions(
+                sendSse("ack")
+                    .onChannelsMatching(
+                        newRequestPattern().withUrl(urlPathEqualTo("/delayed-stream"))),
+                sendSse("update")
+                    .withDelay(750)
+                    .onChannelsMatching(
+                        newRequestPattern().withUrl(urlPathEqualTo("/delayed-stream")))));
+
+    try (SseStreamClient sse = new SseStreamClient(serverUrl("/delayed-stream"))) {
+      assertEquals(200, sse.connect());
+
+      long triggeredAt = System.nanoTime();
+      testClient.get("/delayed-trigger");
+
+      SseEvent ack = sse.awaitEvent(e -> "ack".equals(e.getData()));
+      assertNotNull(ack);
+      assertTrue(
+          millisSince(triggeredAt) < 750, "the immediate event must not wait for the delayed one");
+
+      SseEvent update = sse.awaitEvent(e -> "update".equals(e.getData()));
+      assertNotNull(update);
+      assertTrue(millisSince(triggeredAt) >= 700, "the delayed event must be sent after its delay");
+    }
+  }
+
+  private static long millisSince(long startNanos) {
+    return (System.nanoTime() - startNanos) / 1_000_000;
+  }
+
+  @Test
   void bodilessMessageIsDeliveredAsTerminatedEmptyDataEvent() throws Exception {
     stubFor(get(urlEqualTo("/bodiless-stream")).willReturn(aResponse().openSseChannel()));
     stubFor(get(urlEqualTo("/bodiless-trigger")).willReturn(ok("triggered")));

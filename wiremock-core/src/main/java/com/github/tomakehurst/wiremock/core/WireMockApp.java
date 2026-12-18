@@ -74,6 +74,8 @@ import com.jayway.jsonpath.spi.cache.CacheProvider;
 import com.jayway.jsonpath.spi.cache.NOOPCache;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -109,6 +111,7 @@ public class WireMockApp implements StubServer, Admin {
   private final MessageStubMappings messageStubMappings;
   private final ChannelProviderRegistry channelProviderRegistry;
   private MessageStubRequestHandler messageStubRequestHandler;
+  private final ScheduledExecutorService messageActionScheduler;
 
   private final Options options;
 
@@ -175,6 +178,14 @@ public class WireMockApp implements StubServer, Admin {
     messageServeEventListeners =
         Collections.unmodifiableMap(extensions.ofType(MessageServeEventListener.class));
 
+    messageActionScheduler =
+        Executors.newSingleThreadScheduledExecutor(
+            runnable -> {
+              Thread thread = new Thread(runnable, "wiremock-message-action-scheduler");
+              thread.setDaemon(true);
+              return thread;
+            });
+
     HttpStubServeEventListener httpStubListener =
         new HttpStubServeEventListener(
             messageStubMappings,
@@ -183,7 +194,8 @@ public class WireMockApp implements StubServer, Admin {
             stores,
             customMatchers,
             messageActionTransformers,
-            messageServeEventListeners);
+            messageServeEventListeners,
+            messageActionScheduler);
 
     messageStubRequestHandler =
         new MessageStubRequestHandler(
@@ -193,7 +205,8 @@ public class WireMockApp implements StubServer, Admin {
             stores,
             messageActionTransformers,
             customMatchers,
-            messageServeEventListeners);
+            messageServeEventListeners,
+            messageActionScheduler);
     Map<String, ServeEventListener> extensionListeners =
         extensions.ofType(ServeEventListener.class);
     Map<String, ServeEventListener> combinedListeners = new HashMap<>(extensionListeners);
@@ -595,6 +608,7 @@ public class WireMockApp implements StubServer, Admin {
 
   @Override
   public void shutdownServer() {
+    messageActionScheduler.shutdownNow();
     extensions.stopAll();
     stores.stop();
     container.shutdown();
