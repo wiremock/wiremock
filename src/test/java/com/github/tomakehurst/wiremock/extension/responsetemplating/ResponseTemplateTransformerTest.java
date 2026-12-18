@@ -924,6 +924,19 @@ public class ResponseTemplateTransformerTest {
   }
 
   @Test
+  public void generatesARandomDecimalBelowANegativeUpperBound() {
+    assertThat(transformToDouble("{{randomDecimal upper=-5}}"), lessThan(-5.0));
+    assertThat(transformToDouble("{{randomDecimal upper='-0.5'}}"), lessThan(-0.5));
+  }
+
+  @Test
+  public void generatesARandomDecimalWhenTheRangeIsWiderThanTheLargestDouble() {
+    assertThat(
+        transformToDouble("{{randomDecimal lower='-1.0E308' upper='1.0E308'}}"),
+        allOf(greaterThanOrEqualTo(-1.0E308), lessThan(1.0E308)));
+  }
+
+  @Test
   public void generatesARangeOfNumbersInAnArray() {
     assertThat(transform("{{range 3 8}}"), is("[3, 4, 5, 6, 7, 8]"));
     assertThat(transform("{{range '3' '8'}}"), is("[3, 4, 5, 6, 7, 8]"));
