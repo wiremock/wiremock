@@ -15,6 +15,8 @@
  */
 package com.github.tomakehurst.wiremock.stubbing;
 
+import static com.github.tomakehurst.wiremock.common.ParameterUtils.getFirstNonNull;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
@@ -59,8 +61,8 @@ public class StubImport {
     public Options(
         @JsonProperty("duplicatePolicy") DuplicatePolicy duplicatePolicy,
         @JsonProperty("deleteAllNotInImport") Boolean deleteAllNotInImport) {
-      this.duplicatePolicy = duplicatePolicy;
-      this.deleteAllNotInImport = deleteAllNotInImport;
+      this.duplicatePolicy = getFirstNonNull(duplicatePolicy, DuplicatePolicy.OVERWRITE);
+      this.deleteAllNotInImport = getFirstNonNull(deleteAllNotInImport, false);
     }
 
     public DuplicatePolicy getDuplicatePolicy() {

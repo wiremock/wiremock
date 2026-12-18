@@ -25,6 +25,7 @@ import static org.hamcrest.Matchers.is;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.core.Admin;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
+import com.github.tomakehurst.wiremock.testsupport.WireMockResponse;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
@@ -129,5 +130,62 @@ public class StubImportAcceptanceTest extends AcceptanceTestBase {
 
     List<StubMapping> stubs = admin.listAllStubMappings().getMappings();
     assertThat(stubs.size(), is(5));
+  }
+
+  @Test
+  public void deleteAllNotInImportDefaultsToFalse() {
+    UUID id1 = UUID.randomUUID();
+    wm.stubFor(get("/one").withId(id1).willReturn(ok("Original")));
+    wm.stubFor(get("/four").willReturn(ok()));
+
+    WireMockResponse response =
+        testClient.postJson(
+            "/__admin/mappings/import",
+            """
+            {
+              "mappings": [
+                {
+                  "id": "%s",
+                  "request": { "method": "GET", "url": "/one" },
+                  "response": { "status": 200, "body": "Updated" }
+                }
+              ],
+              "importOptions": { "duplicatePolicy": "IGNORE" }
+            }
+            """
+                .formatted(id1));
+
+    assertThat(response.content(), response.statusCode(), is(200));
+    List<StubMapping> stubs = admin.listAllStubMappings().getMappings();
+    assertThat(stubs.size(), is(2));
+    assertThat(stubs, hasItem(stubMappingWithUrl("/four")));
+  }
+
+  @Test
+  public void duplicatePolicyDefaultsToOverwrite() {
+    UUID id1 = UUID.randomUUID();
+    wm.stubFor(get("/one").withId(id1).willReturn(ok("Original")));
+
+    WireMockResponse response =
+        testClient.postJson(
+            "/__admin/mappings/import",
+            """
+            {
+              "mappings": [
+                {
+                  "id": "%s",
+                  "request": { "method": "GET", "url": "/one" },
+                  "response": { "status": 200, "body": "Updated" }
+                }
+              ],
+              "importOptions": { "deleteAllNotInImport": false }
+            }
+            """
+                .formatted(id1));
+
+    assertThat(response.content(), response.statusCode(), is(200));
+    List<StubMapping> stubs = admin.listAllStubMappings().getMappings();
+    assertThat(stubs.size(), is(1));
+    assertThat(stubs.get(0).getResponse().getBodyEntity().getDataAsString(), is("Updated"));
   }
 }
