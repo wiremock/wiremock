@@ -15,6 +15,8 @@
  */
 package com.github.tomakehurst.wiremock;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -113,6 +115,23 @@ public class WireMockServerTests {
       int port = wireMockServer.port();
       assertThat(wireMockServer.baseUrl(), is(String.format("http://localhost:%d", port)));
       assertThat(new WireMockTestClient(port).get("/").statusCode(), is(404));
+    } finally {
+      wireMockServer.stop();
+    }
+  }
+
+  @Test
+  public void servesDelayedResponseAsynchronouslyAfterRestart() {
+    WireMockServer wireMockServer =
+        new WireMockServer(options().dynamicPort().asynchronousResponseEnabled(true));
+    wireMockServer.stubFor(get("/delayed").willReturn(ok().withFixedDelay(50)));
+    try {
+      wireMockServer.start();
+      wireMockServer.stop();
+      wireMockServer.start();
+
+      int port = wireMockServer.port();
+      assertThat(new WireMockTestClient(port).get("/delayed").statusCode(), is(200));
     } finally {
       wireMockServer.stop();
     }
