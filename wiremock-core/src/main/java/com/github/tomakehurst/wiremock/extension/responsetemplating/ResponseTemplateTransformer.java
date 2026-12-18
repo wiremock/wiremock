@@ -18,6 +18,7 @@ package com.github.tomakehurst.wiremock.extension.responsetemplating;
 import static com.github.tomakehurst.wiremock.client.WireMock.serverError;
 
 import com.github.jknack.handlebars.HandlebarsException;
+import com.github.tomakehurst.wiremock.admin.NotFoundException;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.common.FileSource;
 import com.github.tomakehurst.wiremock.common.JsonException;
@@ -94,9 +95,12 @@ public class ResponseTemplateTransformer
       final boolean bodyIsInlineOrTemplatingPermitted =
           bodyDefinition.isInline() || !parameters.getBoolean("disableBodyFileTemplating", false);
 
-      if (bodyIsInlineOrTemplatingPermitted) {
+      final Optional<String> initialBodyContent =
+          bodyIsInlineOrTemplatingPermitted ? contentIfFound(initialBody) : Optional.empty();
+
+      if (initialBodyContent.isPresent()) {
         final HandlebarsOptimizedTemplate bodyTemplate =
-            templateEngine.getTemplate(templateCacheKey, initialBody.asString());
+            templateEngine.getTemplate(templateCacheKey, initialBodyContent.get());
 
         if (bodyTemplate.hasTemplateExpressions()) {
           bodyDefinition = applyTemplateToBodyEntity(model, bodyTemplate);
@@ -165,6 +169,14 @@ public class ResponseTemplateTransformer
           .withHeader(ContentTypeHeader.KEY, "text/plain")
           .withBody(message)
           .build();
+    }
+  }
+
+  private static Optional<String> contentIfFound(Entity body) {
+    try {
+      return Optional.of(body.asString());
+    } catch (NotFoundException e) {
+      return Optional.empty();
     }
   }
 
