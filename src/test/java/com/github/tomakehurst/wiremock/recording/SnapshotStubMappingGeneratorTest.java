@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017-2025 Thomas Akehurst
+ * Copyright (C) 2017-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ import static com.github.tomakehurst.wiremock.testsupport.MockRequestBuilder.aRe
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
+import com.github.tomakehurst.wiremock.common.Metadata;
 import com.github.tomakehurst.wiremock.common.Timing;
 import com.github.tomakehurst.wiremock.http.LoggedResponse;
 import com.github.tomakehurst.wiremock.http.Request;
@@ -30,6 +31,7 @@ import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import java.util.Map;
 import java.util.concurrent.LinkedBlockingDeque;
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +55,13 @@ public class SnapshotStubMappingGeneratorTest {
             .setResponse(responseDefinition)
             .setId(actual.getId())
             .setName("")
+            .setMetadata(
+                new Metadata(
+                    Map.of(
+                        "wiremock",
+                        Map.of(
+                            "originatingRequest",
+                            Map.of("absoluteUrl", "http://localhost:8080/")))))
             .setPersistent(true)
             .build();
 
@@ -71,8 +80,8 @@ public class SnapshotStubMappingGeneratorTest {
             responseDefinitionTransformer(responseDefinition),
             false);
 
-    StubMapping actual =
-        stubMappingTransformer.apply(serveEventWithPath("/hello/1/2/3__!/ẮČĖ--ace/¥$$/$/and/¿?"));
+    ServeEvent event = serveEventWithPath("/hello/1/2/3__!/ẮČĖ--ace/¥$$/$/and/¿?");
+    StubMapping actual = stubMappingTransformer.apply(event);
 
     StubMapping expected =
         StubMapping.builder()
@@ -80,9 +89,26 @@ public class SnapshotStubMappingGeneratorTest {
             .setResponse(responseDefinition)
             .setId(actual.getId())
             .setName("hello_1_2_3___ace--ace___and")
+            .setMetadata(
+                new Metadata(
+                    Map.of(
+                        "wiremock",
+                        Map.of(
+                            "originatingRequest",
+                            Map.of("absoluteUrl", event.getRequest().getAbsoluteUrl())))))
             .build();
 
     assertThat(actual, is(expected));
+  }
+
+  @Test
+  public void omitsOriginatingRequestWhenTheJournalEntryHasNoAbsoluteUrl() {
+    ServeEvent event = serveEvent();
+    LoggedRequest request = event.getRequest().transform(builder -> builder.withAbsoluteUrl(null));
+    SnapshotStubMappingGenerator generator =
+        new SnapshotStubMappingGenerator(Map.of(), null, false);
+
+    assertThat(generator.apply(event.withRequest(request)).getMetadata(), is(new Metadata()));
   }
 
   private static RequestPatternTransformer requestPatternTransformer(

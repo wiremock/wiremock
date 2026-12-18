@@ -74,11 +74,24 @@ class SnapshotStubMappingGenerator implements Function<ServeEvent, StubMapping> 
     PathAndQuery url = event.getRequest().getPathAndQueryWithoutPrefix();
     FilenameMaker filenameMaker = new FilenameMaker();
 
-    return StubMapping.builder()
-        .setRequest(requestPattern)
-        .setResponse(responseDefinition)
-        .setPersistent(markStubsPersistent ? true : null)
-        .setName(filenameMaker.sanitizeUrl(url.getPath()))
-        .build();
+    StubMapping.Builder mapping =
+        StubMapping.builder()
+            .setRequest(requestPattern)
+            .setResponse(responseDefinition)
+            .setPersistent(markStubsPersistent ? true : null)
+            .setName(filenameMaker.sanitizeUrl(url.getPath()));
+
+    String absoluteUrl = event.getRequest().getAbsoluteUrl();
+    if (absoluteUrl != null) {
+      mapping.metadata(
+          metadata ->
+              metadata.attr(
+                  "wiremock",
+                  wiremock ->
+                      wiremock.attr(
+                          "originatingRequest",
+                          origin -> origin.attr("absoluteUrl", absoluteUrl))));
+    }
+    return mapping.build();
   }
 }
