@@ -57,7 +57,8 @@ public class StubResponseRendererTest {
             null,
             responseTransformers,
             v2ResponseTransformers,
-            null);
+            null,
+            false);
   }
 
   @Test

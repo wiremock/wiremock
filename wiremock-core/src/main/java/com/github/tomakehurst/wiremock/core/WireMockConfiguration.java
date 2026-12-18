@@ -126,6 +126,7 @@ public class WireMockConfiguration implements Options {
   private boolean stubLoggingDisabled = false;
 
   private boolean stubCorsEnabled = false;
+  private boolean notFoundOnMissingBodyFile = false;
   private boolean disableStrictHttpHeaders;
 
   private Limit responseBodySizeLimit = UNLIMITED;
@@ -509,6 +510,11 @@ public class WireMockConfiguration implements Options {
     return this;
   }
 
+  public WireMockConfiguration notFoundOnMissingBodyFile(boolean enabled) {
+    this.notFoundOnMissingBodyFile = enabled;
+    return this;
+  }
+
   public WireMockConfiguration trustAllProxyTargets(boolean enabled) {
     this.trustAllProxyTargets = enabled;
     return this;
@@ -779,6 +785,11 @@ public class WireMockConfiguration implements Options {
   @Override
   public boolean getStubCorsEnabled() {
     return stubCorsEnabled;
+  }
+
+  @Override
+  public boolean getNotFoundOnMissingBodyFile() {
+    return notFoundOnMissingBodyFile;
   }
 
   @Override
