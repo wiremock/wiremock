@@ -68,6 +68,20 @@ import org.eclipse.jetty.util.thread.ThreadPool;
 
 public class Jetty12HttpServer extends JettyHttpServer {
 
+  /**
+   * Jetty's GzipHandler appends a compression suffix (e.g. "--gzip") to the ETag response header of
+   * any response it compresses. WireMock must return stubbed headers verbatim, and altering ETags
+   * of proxied responses breaks If-None-Match round trips with the proxied server (RFC 9110,
+   * sections 8.8.3 and 8.8.4). An empty org.eclipse.jetty.http.EtagUtils.ETAG_SEPARATOR is Jetty's
+   * documented switch that leaves ETags untouched; Jetty reads the property once when its HTTP
+   * classes load, so it is set as early as possible. An explicitly configured value is respected.
+   */
+  static {
+    if (System.getProperty("org.eclipse.jetty.http.EtagUtils.ETAG_SEPARATOR") == null) {
+      System.setProperty("org.eclipse.jetty.http.EtagUtils.ETAG_SEPARATOR", "");
+    }
+  }
+
   private ServerConnector mitmProxyConnector;
 
   public Jetty12HttpServer(
