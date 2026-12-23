@@ -1,7 +1,7 @@
 [versions]
 jetty = "12.1.16"
 jackson = "2.23.1"
-xmlUnit = "2.14.0"
+xmlUnit = "2.14.1"
 jsonUnit = "6.4.1"
 junitJupiter = "5.14.5"
 handlebars = "4.5.8"
