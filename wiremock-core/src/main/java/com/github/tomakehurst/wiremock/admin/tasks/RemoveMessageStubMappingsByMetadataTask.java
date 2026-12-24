@@ -29,7 +29,6 @@ public class RemoveMessageStubMappingsByMetadataTask implements AdminTask {
   public ResponseDefinition execute(Admin admin, ServeEvent serveEvent, PathParams pathParams) {
     StringValuePattern pattern =
         Json.read(serveEvent.getRequest().getBodyAsString(), StringValuePattern.class);
-    admin.removeMessageStubsByMetadata(pattern);
-    return ResponseDefinition.okEmptyJson();
+    return ResponseDefinition.okForJson(admin.removeMessageStubsByMetadataSkippingDerived(pattern));
   }
 }

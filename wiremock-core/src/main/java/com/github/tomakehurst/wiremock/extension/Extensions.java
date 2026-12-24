@@ -34,6 +34,7 @@ import com.github.tomakehurst.wiremock.http.client.LazyHttpClient;
 import com.github.tomakehurst.wiremock.http.client.LazyHttpClientFactory;
 import com.github.tomakehurst.wiremock.proxy.ProxiedHostnameRewriteResponseTransformer;
 import com.github.tomakehurst.wiremock.store.Stores;
+import com.github.tomakehurst.wiremock.stubbing.DerivedStubLayers;
 import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
@@ -53,6 +54,7 @@ public class Extensions implements WireMockServices {
   private final Options options;
   private final Stores stores;
   private final FileSource files;
+  private final DerivedStubLayers derivedStubLayers;
 
   private TemplateEngine templateEngine;
 
@@ -66,6 +68,17 @@ public class Extensions implements WireMockServices {
       Options options,
       Stores stores,
       FileSource files) {
+    this(extensionDeclarations, admin, options, stores, files, null);
+  }
+
+  public Extensions(
+      ExtensionDeclarations extensionDeclarations,
+      Admin admin,
+      Options options,
+      Stores stores,
+      FileSource files,
+      DerivedStubLayers derivedStubLayers) {
+    this.derivedStubLayers = derivedStubLayers;
     this.extensionDeclarations = extensionDeclarations;
     this.admin = admin;
     this.options = options;
@@ -212,6 +225,14 @@ public class Extensions implements WireMockServices {
   @Override
   public Admin getAdmin() {
     return admin;
+  }
+
+  @Override
+  public DerivedStubLayers getDerivedStubLayers() {
+    if (derivedStubLayers == null) {
+      return WireMockServices.super.getDerivedStubLayers();
+    }
+    return derivedStubLayers;
   }
 
   @Override

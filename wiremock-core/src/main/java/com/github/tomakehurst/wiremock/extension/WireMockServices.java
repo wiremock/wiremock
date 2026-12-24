@@ -22,6 +22,7 @@ import com.github.tomakehurst.wiremock.extension.responsetemplating.TemplateEngi
 import com.github.tomakehurst.wiremock.http.client.HttpClient;
 import com.github.tomakehurst.wiremock.http.client.HttpClientFactory;
 import com.github.tomakehurst.wiremock.store.Stores;
+import com.github.tomakehurst.wiremock.stubbing.DerivedStubLayers;
 import org.wiremock.annotations.PublishedAPI;
 
 @PublishedAPI
@@ -42,4 +43,9 @@ public interface WireMockServices {
   HttpClientFactory getHttpClientFactory();
 
   HttpClient getDefaultHttpClient();
+
+  default DerivedStubLayers getDerivedStubLayers() {
+    throw new UnsupportedOperationException(
+        "Derived stub layers are not available via " + getClass().getSimpleName());
+  }
 }
