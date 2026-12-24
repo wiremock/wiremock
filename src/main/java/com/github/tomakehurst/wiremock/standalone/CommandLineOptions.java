@@ -117,6 +117,7 @@ public class CommandLineOptions implements Options {
   private static final String DISABLE_GZIP = "disable-gzip";
   private static final String DISABLE_REQUEST_LOGGING = "disable-request-logging";
   private static final String ENABLE_STUB_CORS = "enable-stub-cors";
+  private static final String DISABLE_MATCHED_STUB_HEADERS = "disable-matched-stub-headers";
   private static final String TRUST_ALL_PROXY_TARGETS = "trust-all-proxy-targets";
   private static final String TRUST_PROXY_TARGET = "trust-proxy-target";
   private static final String HTTPS_CA_KEYSTORE = "ca-keystore";
@@ -334,6 +335,9 @@ public class CommandLineOptions implements Options {
         "Disable logging of stub requests and responses to the notifier. Useful when performance testing.");
     optionParser.accepts(
         ENABLE_STUB_CORS, "Enable automatic sending of CORS headers with stub responses.");
+    optionParser.accepts(
+        DISABLE_MATCHED_STUB_HEADERS,
+        "Disable sending of Matched-Stub-Id and Matched-Stub-Name headers with stub responses.");
     optionParser
         .accepts(
             TRUST_ALL_PROXY_TARGETS,
@@ -946,6 +950,11 @@ public class CommandLineOptions implements Options {
   @Override
   public boolean getStubCorsEnabled() {
     return optionSet.has(ENABLE_STUB_CORS);
+  }
+
+  @Override
+  public boolean getMatchedStubHeadersDisabled() {
+    return optionSet.has(DISABLE_MATCHED_STUB_HEADERS);
   }
 
   @Override

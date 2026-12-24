@@ -685,6 +685,18 @@ public class CommandLineOptionsTest {
   }
 
   @Test
+  public void disablesMatchedStubHeaders() {
+    CommandLineOptions options = new CommandLineOptions("--disable-matched-stub-headers");
+    assertThat(options.getMatchedStubHeadersDisabled(), is(true));
+  }
+
+  @Test
+  public void defaultsToMatchedStubHeadersEnabled() {
+    CommandLineOptions options = new CommandLineOptions();
+    assertThat(options.getMatchedStubHeadersDisabled(), is(false));
+  }
+
+  @Test
   public void trustAllProxyTargets() {
     CommandLineOptions options =
         new CommandLineOptions("--enable-browser-proxying", "--trust-all-proxy-targets");
