@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.Mockito.spy;
 
+import com.github.tomakehurst.wiremock.common.Json;
 import com.github.tomakehurst.wiremock.common.NetworkAddressRules;
 import com.github.tomakehurst.wiremock.common.ProxySettings;
 import com.github.tomakehurst.wiremock.common.ssl.KeyStoreSettings;
@@ -450,6 +451,41 @@ public class ProxyResponseRendererTest {
                                   || header.getName().equalsIgnoreCase("Authorization")
                                   || header.getName().equalsIgnoreCase("Content-Type"));
                 }),
+            ArgumentMatchers.any(HttpClientResponseHandler.class));
+  }
+
+  @Test
+  void removeProxyRequestHeadersFromJsonIsNotAffectedByDefaultLocale() throws IOException {
+    ResponseDefinition responseDefinition =
+        Json.read(
+            """
+            {
+              "proxyBaseUrl": "%s",
+              "removeProxyRequestHeaders": ["If-None-Match"]
+            }
+            """
+                .formatted(origin.baseUrl()),
+            ResponseDefinition.class);
+    ServeEvent serveEvent =
+        serveEvent(
+            "/proxied",
+            false,
+            null,
+            RequestMethod.GET,
+            new HttpHeaders(new HttpHeader("If-None-Match", "abc")),
+            responseDefinition);
+
+    Locale defaultLocale = Locale.getDefault();
+    Locale.setDefault(new Locale("tr", "TR"));
+    try {
+      proxyResponseRenderer.render(serveEvent);
+    } finally {
+      Locale.setDefault(defaultLocale);
+    }
+
+    Mockito.verify(reverseProxyApacheClient)
+        .execute(
+            argThat(request -> !request.containsHeader("If-None-Match")),
             ArgumentMatchers.any(HttpClientResponseHandler.class));
   }
 
