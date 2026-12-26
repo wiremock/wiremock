@@ -28,8 +28,9 @@ import org.wiremock.url.Path;
 import org.wiremock.url.PathAndQuery;
 
 public class PathTemplate {
+  // Escape literal '}' for Android's ICU regex engine (#2806).
   static final Pattern SPECIAL_SYMBOL_REGEX =
-      Pattern.compile("\\{(?<variable>[^}]+)}|(?<wildcard>\\*\\*)");
+      Pattern.compile("\\{(?<variable>[^}]+)\\}|(?<wildcard>\\*\\*)");
 
   private final String templateString;
   private final Parser parser;

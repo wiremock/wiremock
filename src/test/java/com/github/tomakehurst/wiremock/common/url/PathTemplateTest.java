@@ -281,4 +281,11 @@ class PathTemplateTest {
     PathTemplate pathTemplate = new PathTemplate(template);
     assertThat(pathTemplate.numberOfParameters(), is(expectedNumberOfParameters));
   }
+
+  @Test
+  void escapesClosingBraceInSpecialSymbolRegexForAndroidCompatibility() {
+    assertThat(
+        PathTemplate.SPECIAL_SYMBOL_REGEX.pattern(),
+        is("\\{(?<variable>[^}]+)\\}|(?<wildcard>\\*\\*)"));
+  }
 }
