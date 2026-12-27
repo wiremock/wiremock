@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2023-2025 Thomas Akehurst
+ * Copyright (C) 2023-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.github.tomakehurst.wiremock.http.MultiValue;
+import java.util.Arrays;
 import java.util.List;
 
 @JsonDeserialize(as = ExactMatchMultiValuePattern.class)
@@ -43,7 +44,38 @@ public class ExactMatchMultiValuePattern extends MultipleMatchMultiValuePattern 
       return MatchResult.of(false);
     }
     return MatchResult.aggregate(
-        MatchResult.of(stringValuePatterns.size() == value.values().size()), super.match(value));
+        MatchResult.of(
+            stringValuePatterns.size() == value.values().size()
+                && everyValueIsMatchedByItsOwnPattern(value.values())),
+        super.match(value));
+  }
+
+  private boolean everyValueIsMatchedByItsOwnPattern(List<String> values) {
+    int[] patternIndexByValue = new int[values.size()];
+    Arrays.fill(patternIndexByValue, -1);
+    for (int patternIndex = 0; patternIndex < stringValuePatterns.size(); patternIndex++) {
+      if (!assignValue(patternIndex, values, patternIndexByValue, new boolean[values.size()])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private boolean assignValue(
+      int patternIndex, List<String> values, int[] patternIndexByValue, boolean[] visited) {
+    StringValuePattern pattern = stringValuePatterns.get(patternIndex);
+    for (int valueIndex = 0; valueIndex < values.size(); valueIndex++) {
+      if (visited[valueIndex] || !pattern.match(values.get(valueIndex)).isExactMatch()) {
+        continue;
+      }
+      visited[valueIndex] = true;
+      if (patternIndexByValue[valueIndex] < 0
+          || assignValue(patternIndexByValue[valueIndex], values, patternIndexByValue, visited)) {
+        patternIndexByValue[valueIndex] = patternIndex;
+        return true;
+      }
+    }
+    return false;
   }
 
   @Override

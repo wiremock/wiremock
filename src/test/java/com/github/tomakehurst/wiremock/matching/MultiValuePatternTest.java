@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2025 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -163,6 +163,51 @@ public class MultiValuePatternTest {
     assertTrue(
         MultiValuePattern.of(equalTo("required-value"))
             .match(queryParam("any-key", "require1234567", "required-value", "1234567rrrr"))
+            .isExactMatch());
+  }
+
+  @Test
+  public void havingExactlyMatchesWhenEachValueIsMatchedByADifferentPattern() {
+    assertTrue(
+        havingExactly(equalTo("1"), matching("[0-9]+"))
+            .match(queryParam("q", "1", "2"))
+            .isExactMatch());
+    assertTrue(
+        havingExactly(equalTo("1"), matching("[0-9]+"))
+            .match(httpHeader("q", "2", "1"))
+            .isExactMatch());
+  }
+
+  @Test
+  public void havingExactlyMatchesWhenOnlyOneAssignmentOfPatternsToValuesIsValid() {
+    assertTrue(
+        havingExactly(matching("[0-9]+"), equalTo("1"))
+            .match(queryParam("q", "1", "2"))
+            .isExactMatch());
+    assertTrue(
+        havingExactly(matching("[0-9]+"), matching("[0-9]"), equalTo("1"))
+            .match(httpHeader("q", "1", "2", "33"))
+            .isExactMatch());
+  }
+
+  @Test
+  public void havingExactlyDoesNotMatchWhenAValueIsNotMatchedByAnyPattern() {
+    assertFalse(
+        havingExactly(equalTo("1"), matching("[0-9]+"))
+            .match(queryParam("q", "1", "abc"))
+            .isExactMatch());
+    assertFalse(
+        havingExactly(equalTo("1"), matching("[0-9]+"))
+            .match(httpHeader("q", "abc", "1"))
+            .isExactMatch());
+  }
+
+  @Test
+  public void havingExactlyDoesNotMatchWhenSeveralPatternsCanOnlyBeSatisfiedByTheSameValue() {
+    assertFalse(havingExactly("1", "1").match(queryParam("q", "1", "2")).isExactMatch());
+    assertFalse(
+        havingExactly(equalTo("1"), equalTo("1"), matching("[0-9]+"))
+            .match(queryParam("q", "1", "2", "3"))
             .isExactMatch());
   }
 
