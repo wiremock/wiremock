@@ -61,7 +61,7 @@ okhttp-bom = { module = "com.squareup.okhttp3:okhttp-bom", version = "5.5.1" }
 okhttp = { module = "com.squareup.okhttp3:okhttp" }
 okhttp-sse = { module = "com.squareup.okhttp3:okhttp-sse" }
 
-okio = { module = "com.squareup.okio:okio", version = "3.18.2" }
+okio = { module = "com.squareup.okio:okio", version = "3.19.0" }
 
 # XML Unit
 xmlunit-core = { module = "org.xmlunit:xmlunit-core", version.ref = "xmlUnit" }
