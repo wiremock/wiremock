@@ -213,7 +213,9 @@ public class ProxyResponseRenderer implements ResponseRenderer {
       ResponseDefinition response,
       Request originalRequest) {
     List<String> removeProxyRequestHeaders =
-        response.getRemoveProxyRequestHeaders().stream().map(String::toLowerCase).toList();
+        response.getRemoveProxyRequestHeaders().stream()
+            .map(header -> header.toLowerCase(Locale.ROOT))
+            .toList();
     for (String key : originalRequest.getAllHeaderKeys()) {
       String lowerCaseKey = key.toLowerCase(Locale.ROOT);
       if (removeProxyRequestHeaders.contains(lowerCaseKey)) {
