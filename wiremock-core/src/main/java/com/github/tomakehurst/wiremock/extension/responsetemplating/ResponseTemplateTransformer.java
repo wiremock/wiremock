@@ -95,11 +95,15 @@ public class ResponseTemplateTransformer
           bodyDefinition.isInline() || !parameters.getBoolean("disableBodyFileTemplating", false);
 
       if (bodyIsInlineOrTemplatingPermitted) {
-        final HandlebarsOptimizedTemplate bodyTemplate =
-            templateEngine.getTemplate(templateCacheKey, initialBody.asString());
+        final String bodyText = initialBody.asString();
 
-        if (bodyTemplate.hasTemplateExpressions()) {
-          bodyDefinition = applyTemplateToBodyEntity(model, bodyTemplate);
+        if (!isBinary(bodyText)) {
+          final HandlebarsOptimizedTemplate bodyTemplate =
+              templateEngine.getTemplate(templateCacheKey, bodyText);
+
+          if (bodyTemplate.hasTemplateExpressions()) {
+            bodyDefinition = applyTemplateToBodyEntity(model, bodyTemplate);
+          }
         }
       }
       newResponseDefBuilder.withEntityBody(bodyDefinition);
@@ -190,6 +194,13 @@ public class ResponseTemplateTransformer
       FileSource files,
       Parameters parameters) {
     return Collections.emptyMap();
+  }
+
+  // U+FFFD marks undecodable bytes. Text can contain that or a NUL, but rarely both.
+  private static boolean isBinary(String decodedBody) {
+    return decodedBody != null
+        && decodedBody.indexOf('\0') != -1
+        && decodedBody.indexOf('\uFFFD') != -1;
   }
 
   private EntityDefinition applyTemplateToBodyEntity(

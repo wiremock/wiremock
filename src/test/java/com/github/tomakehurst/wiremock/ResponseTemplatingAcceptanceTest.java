@@ -20,6 +20,7 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import static com.github.tomakehurst.wiremock.testsupport.ServeEventChecks.assertMessageSubEventPresent;
 import static com.github.tomakehurst.wiremock.testsupport.TestFiles.defaultTestFilesRoot;
 import static com.github.tomakehurst.wiremock.testsupport.TestHttpHeader.withHeader;
+import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static net.javacrumbs.jsonunit.JsonMatchers.jsonEquals;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -144,6 +145,27 @@ public class ResponseTemplatingAcceptanceTest {
       WireMockResponse response = client.get("/documents/document/123");
 
       assertThat(response.statusCode(), is(200));
+    }
+
+    @Test
+    public void returnsBinaryBodyFileContainingTemplateDelimitersUnchanged() {
+      wm.stubFor(
+          get(urlPathEqualTo("/image")).willReturn(aResponse().withBodyFile("binary-example.png")));
+
+      WireMockResponse response = client.get("/image");
+
+      assertThat(response.statusCode(), is(200));
+      assertThat(
+          response.binaryContent(),
+          is(TestFiles.fileBytes("test-file-root/__files/binary-example.png")));
+    }
+
+    @Test
+    public void returnsInlineBinaryBodyContainingValidTemplateUnchanged() {
+      byte[] body = "\u0000\u00ff{{request.method}}\u00fe".getBytes(ISO_8859_1);
+      wm.stubFor(get(urlPathEqualTo("/binary")).willReturn(aResponse().withBody(body)));
+
+      assertThat(client.get("/binary").binaryContent(), is(body));
     }
 
     @Test

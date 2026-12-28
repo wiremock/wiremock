@@ -19,6 +19,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static com.github.tomakehurst.wiremock.http.RequestMethod.POST;
 import static com.github.tomakehurst.wiremock.matching.MockRequest.mockRequest;
 import static com.github.tomakehurst.wiremock.stubbing.ServeEventFactory.newPostMatchServeEvent;
+import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.time.temporal.ChronoUnit.DAYS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -195,6 +196,25 @@ public class ResponseTemplateTransformerTest {
             aResponse().withBodyFile("/greet-{{request.query.name}}.txt"));
 
     assertThat(transformedResponseDef.getBody(), is("Hello Ram"));
+  }
+
+  @Test
+  public void templatizesTextBodyThatIsNotValidUtf8() {
+    ResponseDefinition transformedResponseDef =
+        transform(
+            mockRequest().url("/things"),
+            aResponse().withBody("caf\u00e9 {{request.path.0}}".getBytes(ISO_8859_1)));
+
+    assertThat(transformedResponseDef.getBody(), is("caf\ufffd things"));
+  }
+
+  @Test
+  public void templatizesTextBodyContainingNullCharacter() {
+    ResponseDefinition transformedResponseDef =
+        transform(
+            mockRequest().url("/things"), aResponse().withBody("a\u0000b {{request.path.0}}"));
+
+    assertThat(transformedResponseDef.getBody(), is("a\u0000b things"));
   }
 
   @Test
