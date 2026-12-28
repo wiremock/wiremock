@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 Thomas Akehurst
+ * Copyright (C) 2025-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -739,6 +739,56 @@ public class JsonSortHelperTest extends HandlebarsHelperTestBase {
     context.put("input", input);
     String output =
         handleBars.compileInline("{{ jsonSort input '$[*].name' nulls='last' }}").apply(context);
+    assertThat(output, is(expected));
+  }
+
+  @Test
+  void sortsDescendingWithNullsFirstByDefault() throws IOException {
+    Handlebars handleBars = getHandlebarsWithJsonSort();
+    String input =
+        """
+      [{"id":1,"price":1},{"id":2,"price":null},{"id":3,"price":3},{"id":4,"price":null}]""";
+    // Stable sort: nulls maintain original order (id:2 before id:4)
+    String expected = """
+      [{"id":2},{"id":4},{"id":3,"price":3},{"id":1,"price":1}]""";
+    Map<String, String> context = new HashMap<>();
+    context.put("input", input);
+    String output =
+        handleBars.compileInline("{{ jsonSort input '$[*].price' order='desc' }}").apply(context);
+    assertThat(output, is(expected));
+  }
+
+  @Test
+  void sortsDescendingWithNullsFirst() throws IOException {
+    Handlebars handleBars = getHandlebarsWithJsonSort();
+    String input =
+        """
+      [{"id":1,"price":1},{"id":2,"price":null},{"id":3,"price":3},{"id":4,"price":null}]""";
+    String expected = """
+      [{"id":2},{"id":4},{"id":3,"price":3},{"id":1,"price":1}]""";
+    Map<String, String> context = new HashMap<>();
+    context.put("input", input);
+    String output =
+        handleBars
+            .compileInline("{{ jsonSort input '$[*].price' order='desc' nulls='first' }}")
+            .apply(context);
+    assertThat(output, is(expected));
+  }
+
+  @Test
+  void sortsDescendingWithNullsLast() throws IOException {
+    Handlebars handleBars = getHandlebarsWithJsonSort();
+    String input =
+        """
+      [{"id":1,"price":1},{"id":2,"price":null},{"id":3,"price":3},{"id":4,"price":null}]""";
+    String expected = """
+      [{"id":3,"price":3},{"id":1,"price":1},{"id":2},{"id":4}]""";
+    Map<String, String> context = new HashMap<>();
+    context.put("input", input);
+    String output =
+        handleBars
+            .compileInline("{{ jsonSort input '$[*].price' order='desc' nulls='last' }}")
+            .apply(context);
     assertThat(output, is(expected));
   }
 

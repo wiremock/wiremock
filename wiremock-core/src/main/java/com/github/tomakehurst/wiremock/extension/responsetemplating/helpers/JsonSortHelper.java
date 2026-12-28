@@ -151,14 +151,10 @@ public class JsonSortHelper extends HandlebarsHelper<Object> {
     }
 
     // Create comparator based on detected type
-    Comparator<Object> valueComparator = createComparator(commonType, nullsPlacement);
-    if ("desc".equals(order)) {
-      valueComparator = valueComparator.reversed();
-    }
+    Comparator<Object> valueComparator = createComparator(commonType, order, nullsPlacement);
 
     // Sort pairs by their sort values
-    final Comparator<Object> finalComparator = valueComparator;
-    pairs.sort((a, b) -> finalComparator.compare(a.sortValue, b.sortValue));
+    pairs.sort((a, b) -> valueComparator.compare(a.sortValue, b.sortValue));
 
     // Extract sorted objects
     List<Object> sortedArray = pairs.stream().map(p -> p.object).collect(Collectors.toList());
@@ -261,7 +257,7 @@ public class JsonSortHelper extends HandlebarsHelper<Object> {
 
   private record SortPair(Object object, Object sortValue) {}
 
-  private Comparator<Object> createComparator(Class<?> type, String nullsPlacement) {
+  private Comparator<Object> createComparator(Class<?> type, String order, String nullsPlacement) {
     Comparator<Object> baseComparator;
 
     if (Number.class.equals(type)) {
@@ -278,6 +274,11 @@ public class JsonSortHelper extends HandlebarsHelper<Object> {
       baseComparator = Comparator.comparing(v -> (Boolean) v);
     } else {
       throw new IllegalArgumentException("Unsupported type: " + type);
+    }
+
+    // Reverse before adding null handling, as reversing afterwards would also move the nulls
+    if ("desc".equals(order)) {
+      baseComparator = baseComparator.reversed();
     }
 
     // Wrap with null handling based on user preference
