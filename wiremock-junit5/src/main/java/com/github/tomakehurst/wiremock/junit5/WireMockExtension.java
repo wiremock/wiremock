@@ -39,6 +39,9 @@ public class WireMockExtension extends DslWrapper
         AfterEachCallback,
         AfterAllCallback {
 
+  public static final ExtensionContext.Namespace NAMESPACE =
+      ExtensionContext.Namespace.create(WireMockExtension.class);
+
   private final boolean configureStaticDsl;
   private final boolean failOnUnmatchedRequests;
   private final boolean resetOnEachTest;
@@ -109,6 +112,19 @@ public class WireMockExtension extends DslWrapper
    */
   public static Builder newInstance() {
     return new Builder();
+  }
+
+  /**
+   * Retrieves the {@link WireMockRuntimeInfo} stored in the {@link ExtensionContext.Store} by
+   * {@link WireMockExtension}, if present.
+   *
+   * @param extensionContext the extension context to inspect; never {@code null}
+   * @return an {@link Optional} containing the active {@link WireMockRuntimeInfo}, or empty if not
+   *     found
+   */
+  public static Optional<WireMockRuntimeInfo> getRuntimeInfo(ExtensionContext extensionContext) {
+    return Optional.ofNullable(extensionContext.getStore(NAMESPACE))
+        .map(store -> store.get(WireMockRuntimeInfo.class, WireMockRuntimeInfo.class));
   }
 
   /**
@@ -221,6 +237,7 @@ public class WireMockExtension extends DslWrapper
       wireMockServer.start();
 
       runtimeInfo = new WireMockRuntimeInfo(wireMockServer);
+      storeRuntimeInfo(extensionContext);
 
       this.admin = wireMockServer;
       this.stubbing = wireMockServer;
@@ -228,6 +245,15 @@ public class WireMockExtension extends DslWrapper
       if (configureStaticDsl) {
         WireMock.configureFor(new WireMock(this));
       }
+    }
+  }
+
+  private void storeRuntimeInfo(ExtensionContext extensionContext) {
+    ExtensionContext.Store store = extensionContext.getStore(NAMESPACE);
+    if (store != null
+        && (isDeclarative
+            || store.get(WireMockRuntimeInfo.class, WireMockRuntimeInfo.class) == null)) {
+      store.put(WireMockRuntimeInfo.class, runtimeInfo);
     }
   }
 
@@ -271,9 +297,16 @@ public class WireMockExtension extends DslWrapper
     return options;
   }
 
-  private void stopServerIfRunning() {
+  private void stopServerIfRunning(ExtensionContext extensionContext) {
     if (wireMockServer != null && wireMockServer.isRunning()) {
       wireMockServer.stop();
+    }
+    if (runtimeInfo != null) {
+      ExtensionContext.Store store = extensionContext.getStore(NAMESPACE);
+      if (store != null
+          && store.get(WireMockRuntimeInfo.class, WireMockRuntimeInfo.class) == runtimeInfo) {
+        store.remove(WireMockRuntimeInfo.class, WireMockRuntimeInfo.class);
+      }
     }
   }
 
@@ -312,7 +345,7 @@ public class WireMockExtension extends DslWrapper
 
   @Override
   public final void afterAll(ExtensionContext context) throws Exception {
-    stopServerIfRunning();
+    stopServerIfRunning(context);
 
     onAfterAll(context, runtimeInfo);
   }
@@ -324,7 +357,7 @@ public class WireMockExtension extends DslWrapper
     }
 
     if (isNonStatic) {
-      stopServerIfRunning();
+      stopServerIfRunning(context);
     }
 
     if (proxyMode) {
