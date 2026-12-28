@@ -24,7 +24,7 @@ dependencies {
   testImplementation(libs.junit.jupiter.params)
   testImplementation(libs.assertj.core)
 
-  testImplementation("io.github.classgraph:classgraph:5.0.3")
+  testImplementation("io.github.classgraph:classgraph:5.0.4")
 
   testRuntimeOnly(libs.junit.jupiter)
   testRuntimeOnly(libs.junit.platform.launcher)
