@@ -36,9 +36,13 @@ public class DateTimeParser {
   private static final DateTimeFormatter RFC_1036_DATE_TIME =
       DateTimeFormatter.ofPattern("EEEE, dd-MMM-yy HH:mm:ss zzz").withLocale(US);
   private static final DateTimeFormatter ASCTIME1 =
-      DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss yyyy").withZone(ZoneId.of("GMT"));
+      DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss yyyy")
+          .withLocale(US)
+          .withZone(ZoneId.of("GMT"));
   private static final DateTimeFormatter ASCTIME2 =
-      DateTimeFormatter.ofPattern("EEE MMM  d HH:mm:ss yyyy").withZone(ZoneId.of("GMT"));
+      DateTimeFormatter.ofPattern("EEE MMM  d HH:mm:ss yyyy")
+          .withLocale(US)
+          .withZone(ZoneId.of("GMT"));
 
   public static final List<DateTimeParser> ZONED_PARSERS =
       asList(
