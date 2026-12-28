@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2025 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,8 +32,14 @@ import com.github.tomakehurst.wiremock.common.*;
 import com.github.tomakehurst.wiremock.common.xml.XmlException;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.github.tomakehurst.wiremock.testsupport.WireMatchers;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -1038,5 +1044,48 @@ public class EqualToXmlPatternTest {
     String expected = "<abc asdas:atdf=\"asdas\">123</abc>";
     EqualToXmlPattern pattern = equalToXml(expected, EqualToXmlPattern.NamespaceAwareness.NONE);
     assertThat(pattern.getExpected(), is(expected));
+  }
+
+  @Test
+  void matchesConcurrentlyWithoutRaceConditions() throws Exception {
+    String xml =
+        "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\">"
+            + "<soapenv:Header/>"
+            + "<soapenv:Body>"
+            + "<items>"
+            + "<item id=\"1\"><name>one</name><value>100</value></item>"
+            + "<item id=\"2\"><name>two</name><value>200</value></item>"
+            + "<item id=\"3\"><name>three</name><value>300</value></item>"
+            + "<item id=\"4\"><name>four</name><value>400</value></item>"
+            + "</items>"
+            + "</soapenv:Body>"
+            + "</soapenv:Envelope>";
+
+    int threadCount = 8;
+    ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+    try {
+      for (int iteration = 0; iteration < 25; iteration++) {
+        EqualToXmlPattern pattern = equalToXml(xml);
+        CountDownLatch ready = new CountDownLatch(threadCount);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Boolean>> futures = new ArrayList<>(threadCount);
+        for (int i = 0; i < threadCount; i++) {
+          futures.add(
+              executor.submit(
+                  () -> {
+                    ready.countDown();
+                    start.await();
+                    return pattern.match(xml).isExactMatch();
+                  }));
+        }
+        ready.await();
+        start.countDown();
+        for (Future<Boolean> future : futures) {
+          assertTrue(future.get());
+        }
+      }
+    } finally {
+      executor.shutdownNow();
+    }
   }
 }

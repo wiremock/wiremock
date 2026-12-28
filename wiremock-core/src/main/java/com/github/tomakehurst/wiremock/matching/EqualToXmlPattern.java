@@ -30,7 +30,6 @@ import java.util.stream.*;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import org.w3c.dom.DOMException;
-import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.xmlunit.XMLUnitException;
 import org.xmlunit.builder.DiffBuilder;
@@ -66,7 +65,6 @@ public class EqualToXmlPattern extends StringValuePattern {
   private final Boolean ignoreOrderOfSameNode;
   private final NamespaceAwareness namespaceAwareness;
   private final Set<ComparisonType> countedComparisons;
-  private final Document expectedXmlDoc;
 
   public EqualToXmlPattern(@JsonProperty("equalToXml") String expectedValue) {
     this(expectedValue, null, null, null, null, null, null);
@@ -92,7 +90,7 @@ public class EqualToXmlPattern extends StringValuePattern {
     super(expectedValue);
     documentBuilderFactory = getDocumentBuilderFactory(namespaceAwareness);
     // Throw an exception if we can't parse the document
-    expectedXmlDoc = Xml.read(expectedValue, documentBuilderFactory);
+    Xml.read(expectedValue, documentBuilderFactory);
     this.enablePlaceholders = enablePlaceholders;
     this.placeholderOpeningDelimiterRegex = placeholderOpeningDelimiterRegex;
     this.placeholderClosingDelimiterRegex = placeholderClosingDelimiterRegex;
@@ -170,7 +168,7 @@ public class EqualToXmlPattern extends StringValuePattern {
         }
         try {
           DiffBuilder diffBuilder =
-              DiffBuilder.compare(Input.from(expectedXmlDoc))
+              DiffBuilder.compare(Input.from(expectedValue))
                   .withTest(value)
                   .withComparisonController(ComparisonControllers.StopWhenDifferent)
                   .ignoreWhitespace()
