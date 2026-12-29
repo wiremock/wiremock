@@ -132,6 +132,10 @@ public interface Options {
 
   boolean getStubCorsEnabled();
 
+  default boolean getNotFoundOnMissingBodyFile() {
+    return false;
+  }
+
   long timeout();
 
   boolean getDisableOptimizeXmlFactoriesLoading();

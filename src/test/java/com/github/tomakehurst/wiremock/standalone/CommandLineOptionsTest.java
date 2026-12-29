@@ -685,6 +685,18 @@ public class CommandLineOptionsTest {
   }
 
   @Test
+  public void enablesNotFoundOnMissingBodyFile() {
+    CommandLineOptions options = new CommandLineOptions("--not-found-on-missing-body-file");
+    assertThat(options.getNotFoundOnMissingBodyFile(), is(true));
+  }
+
+  @Test
+  public void defaultsToNoNotFoundOnMissingBodyFile() {
+    CommandLineOptions options = new CommandLineOptions();
+    assertThat(options.getNotFoundOnMissingBodyFile(), is(false));
+  }
+
+  @Test
   public void trustAllProxyTargets() {
     CommandLineOptions options =
         new CommandLineOptions("--enable-browser-proxying", "--trust-all-proxy-targets");

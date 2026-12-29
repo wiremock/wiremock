@@ -17,9 +17,12 @@ package com.github.tomakehurst.wiremock.http;
 
 import static com.github.tomakehurst.wiremock.common.ParameterUtils.getFirstNonNull;
 import static com.github.tomakehurst.wiremock.http.Response.response;
+import static java.net.HttpURLConnection.HTTP_NOT_FOUND;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 
+import com.github.tomakehurst.wiremock.admin.NotFoundException;
 import com.github.tomakehurst.wiremock.common.FileSource;
+import com.github.tomakehurst.wiremock.common.entity.EntityDefinition;
 import com.github.tomakehurst.wiremock.extension.ResponseTransformer;
 import com.github.tomakehurst.wiremock.extension.ResponseTransformerV2;
 import com.github.tomakehurst.wiremock.global.GlobalSettings;
@@ -29,6 +32,9 @@ import com.github.tomakehurst.wiremock.store.Stores;
 import com.github.tomakehurst.wiremock.store.files.BlobStoreFileSource;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
+import com.github.tomakehurst.wiremock.stubbing.SubEvent;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 public class StubResponseRenderer implements ResponseRenderer {
@@ -39,6 +45,7 @@ public class StubResponseRenderer implements ResponseRenderer {
   private final List<ResponseTransformer> responseTransformers;
   private final List<ResponseTransformerV2> v2ResponseTransformers;
   private final Stores stores;
+  private final boolean notFoundOnMissingBodyFile;
 
   public StubResponseRenderer(
       BlobStore filesBlobStore,
@@ -46,12 +53,14 @@ public class StubResponseRenderer implements ResponseRenderer {
       ProxyResponseRenderer proxyResponseRenderer,
       List<ResponseTransformer> responseTransformers,
       List<ResponseTransformerV2> v2ResponseTransformers,
-      Stores stores) {
+      Stores stores,
+      boolean notFoundOnMissingBodyFile) {
     this.settingsStore = settingsStore;
     this.proxyResponseRenderer = proxyResponseRenderer;
     this.responseTransformers = responseTransformers;
     this.v2ResponseTransformers = v2ResponseTransformers;
     this.stores = stores;
+    this.notFoundOnMissingBodyFile = notFoundOnMissingBodyFile;
     this.filesFileSource = new BlobStoreFileSource(filesBlobStore);
   }
 
@@ -60,6 +69,13 @@ public class StubResponseRenderer implements ResponseRenderer {
     ResponseDefinition responseDefinition = serveEvent.getResponseDefinition();
     if (!responseDefinition.wasConfigured()) {
       return Response.notConfigured();
+    }
+
+    if (notFoundOnMissingBodyFile && isMissingBodyFile(responseDefinition.getBodyEntity())) {
+      serveEvent.appendSubEvent(
+          SubEvent.warning(
+              "Body file not found: " + responseDefinition.getBodyEntity().getFilePath()));
+      return response().status(HTTP_NOT_FOUND).build();
     }
 
     Response response = buildResponse(serveEvent);
@@ -71,6 +87,20 @@ public class StubResponseRenderer implements ResponseRenderer {
     response = applyV2Transformations(response, serveEvent, v2ResponseTransformers);
 
     return response;
+  }
+
+  private boolean isMissingBodyFile(EntityDefinition body) {
+    if (!body.isFromFile()) {
+      return false;
+    }
+
+    try (InputStream ignored = body.resolve(stores).getStreamSource().getStream()) {
+      return false;
+    } catch (NotFoundException e) {
+      return true;
+    } catch (IOException e) {
+      return false;
+    }
   }
 
   private Response buildResponse(ServeEvent serveEvent) {
