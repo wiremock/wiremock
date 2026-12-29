@@ -24,6 +24,7 @@ import com.github.tomakehurst.wiremock.message.RequestInitiatedChannelTarget;
 import com.github.tomakehurst.wiremock.message.SendMessageAction;
 import com.github.tomakehurst.wiremock.message.SendMessageActionBuilder;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public class SendSseMessageActionBuilder extends SendMessageActionBuilder {
 
@@ -165,6 +166,18 @@ public class SendSseMessageActionBuilder extends SendMessageActionBuilder {
   @Override
   public SendSseMessageActionBuilder withTransformerParameter(String key, Object value) {
     super.withTransformerParameter(key, value);
+    return this;
+  }
+
+  @Override
+  public SendSseMessageActionBuilder withDelay(TimeUnit unit, long amount) {
+    super.withDelay(unit, amount);
+    return this;
+  }
+
+  @Override
+  public SendSseMessageActionBuilder withDelay(long delayMillis) {
+    super.withDelay(delayMillis);
     return this;
   }
 }

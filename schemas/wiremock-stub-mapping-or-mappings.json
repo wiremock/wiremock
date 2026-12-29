@@ -835,6 +835,12 @@
           "type" : "object",
           "description" : "Parameters to pass to transformers",
           "additionalProperties" : true
+        },
+        "delayMillis" : {
+          "type" : "integer",
+          "format" : "int64",
+          "minimum" : 0,
+          "description" : "Milliseconds to wait before this action sends its message. Actions without a delay send immediately, so a stub can acknowledge first and send a follow-up later."
         }
       }
     },

@@ -16,6 +16,7 @@
 package com.github.tomakehurst.wiremock.message;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.entity;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import com.github.tomakehurst.wiremock.common.entity.EntityDefinition;
 import com.github.tomakehurst.wiremock.extension.Parameters;
@@ -24,6 +25,7 @@ import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.NonNull;
 
 public class SendMessageActionBuilder {
@@ -32,6 +34,7 @@ public class SendMessageActionBuilder {
   private final List<String> transformers = new ArrayList<>();
   private Parameters transformerParameters = Parameters.empty();
   private MessageHeaders headers = MessageHeaders.noHeaders();
+  private long delayMillis = 0;
 
   public SendMessageActionBuilder() {}
 
@@ -81,6 +84,15 @@ public class SendMessageActionBuilder {
     return this;
   }
 
+  public SendMessageActionBuilder withDelay(TimeUnit unit, long amount) {
+    this.delayMillis = unit.toMillis(amount);
+    return this;
+  }
+
+  public SendMessageActionBuilder withDelay(long delayMillis) {
+    return withDelay(MILLISECONDS, delayMillis);
+  }
+
   private EntityDefinition resolveBody() {
     return entityBuilder.build();
   }
@@ -99,12 +111,12 @@ public class SendMessageActionBuilder {
 
   protected SendMessageAction buildAction(ChannelTarget channelTarget) {
     return new SendMessageAction(
-        resolveMessage(), channelTarget, transformers, transformerParameters);
+        resolveMessage(), channelTarget, transformers, transformerParameters, delayMillis);
   }
 
   protected TargetedSendMessageActionBuilder targetedBuilder(ChannelTarget channelTarget) {
     return new TargetedSendMessageActionBuilder(
-        channelTarget, transformers, transformerParameters, headers);
+        channelTarget, transformers, transformerParameters, headers, delayMillis);
   }
 
   public SendMessageAction onOriginatingChannel() {
@@ -141,21 +153,37 @@ public class SendMessageActionBuilder {
     private final List<String> transformers;
     private final Parameters transformerParameters;
     private final MessageHeaders headers;
+    private final long delayMillis;
 
     TargetedSendMessageActionBuilder(
         ChannelTarget channelTarget,
         List<String> transformers,
         Parameters transformerParameters,
-        MessageHeaders headers) {
+        MessageHeaders headers,
+        long delayMillis) {
       this.channelTarget = channelTarget;
       this.transformers = transformers;
       this.transformerParameters = transformerParameters;
       this.headers = headers;
+      this.delayMillis = delayMillis;
     }
 
     public SendMessageAction withMessage(EntityDefinition body) {
       return new SendMessageAction(
-          new MessageDefinition(body, headers), channelTarget, transformers, transformerParameters);
+          new MessageDefinition(body, headers),
+          channelTarget,
+          transformers,
+          transformerParameters,
+          delayMillis);
+    }
+
+    public TargetedSendMessageActionBuilder withDelay(TimeUnit unit, long amount) {
+      return new TargetedSendMessageActionBuilder(
+          channelTarget, transformers, transformerParameters, headers, unit.toMillis(amount));
+    }
+
+    public TargetedSendMessageActionBuilder withDelay(long delayMillis) {
+      return withDelay(MILLISECONDS, delayMillis);
     }
 
     public SendMessageAction withMessage(EntityDefinition.Builder bodyBuilder) {

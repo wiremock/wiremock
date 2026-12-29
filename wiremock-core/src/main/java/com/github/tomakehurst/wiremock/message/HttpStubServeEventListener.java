@@ -32,6 +32,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ScheduledExecutorService;
+import org.jspecify.annotations.Nullable;
 
 public class HttpStubServeEventListener implements ServeEventListener {
 
@@ -42,6 +44,7 @@ public class HttpStubServeEventListener implements ServeEventListener {
   private final Map<String, RequestMatcherExtension> customMatchers;
   private final List<MessageActionTransformer> actionTransformers;
   private final Map<String, MessageServeEventListener> messageServeEventListeners;
+  private final ScheduledExecutorService actionScheduler;
 
   public HttpStubServeEventListener(
       MessageStubMappings messageStubMappings,
@@ -68,6 +71,26 @@ public class HttpStubServeEventListener implements ServeEventListener {
       Map<String, RequestMatcherExtension> customMatchers,
       List<MessageActionTransformer> actionTransformers,
       Map<String, MessageServeEventListener> messageServeEventListeners) {
+    this(
+        messageStubMappings,
+        messageChannels,
+        messageJournal,
+        stores,
+        customMatchers,
+        actionTransformers,
+        messageServeEventListeners,
+        null);
+  }
+
+  public HttpStubServeEventListener(
+      MessageStubMappings messageStubMappings,
+      MessageChannels messageChannels,
+      MessageJournal messageJournal,
+      Stores stores,
+      Map<String, RequestMatcherExtension> customMatchers,
+      List<MessageActionTransformer> actionTransformers,
+      Map<String, MessageServeEventListener> messageServeEventListeners,
+      @Nullable ScheduledExecutorService actionScheduler) {
     this.messageStubMappings = messageStubMappings;
     this.messageChannels = messageChannels;
     this.messageJournal = messageJournal;
@@ -77,6 +100,7 @@ public class HttpStubServeEventListener implements ServeEventListener {
         actionTransformers != null ? actionTransformers : Collections.emptyList();
     this.messageServeEventListeners =
         messageServeEventListeners != null ? messageServeEventListeners : Collections.emptyMap();
+    this.actionScheduler = actionScheduler;
   }
 
   @Override
@@ -142,6 +166,12 @@ public class HttpStubServeEventListener implements ServeEventListener {
   }
 
   private void executeSendMessageAction(
+      SendMessageAction action, List<MessageServeEventListenerDefinition> listenerDefinitions) {
+    MessageActionScheduling.runAfter(
+        action.getDelayMillis(), actionScheduler, () -> dispatch(action, listenerDefinitions));
+  }
+
+  private void dispatch(
       SendMessageAction action, List<MessageServeEventListenerDefinition> listenerDefinitions) {
     MessageDefinition definition = action.getMessage();
     Message message = new Message(definition.getBody().resolve(stores), definition.getHeaders());

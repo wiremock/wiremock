@@ -34,9 +34,11 @@ import static com.github.tomakehurst.wiremock.testsupport.WireMatchers.messageSt
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.waitAtMost;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
 import com.github.tomakehurst.wiremock.message.MessageStubMapping;
@@ -424,5 +426,54 @@ public class WebsocketMessageStubAcceptanceTest extends WebsocketAcceptanceTestB
     assertThat(listAllMessageStubMappings().getMessageMappings(), hasSize(1));
     assertThat(
         listAllMessageStubMappings().getMessageMappings().get(0).getName(), is("Stub to keep"));
+  }
+
+  @Test
+  void messageStubMappingCanDelayASendAction() {
+    messageStubFor(
+        message()
+            .withName("Ack then update stub")
+            .withBody(equalTo("subscribe"))
+            .willTriggerActions(
+                sendMessage("ack").onOriginatingChannel(),
+                sendMessage("update").onOriginatingChannel().withDelay(500)));
+
+    WebsocketTestClient testClient = new WebsocketTestClient();
+    String url = websocketUrl("/updates");
+
+    testClient.withWebsocketSession(
+        url,
+        session -> {
+          try {
+            session.getBasicRemote().sendText("subscribe");
+
+            waitAtMost(2, SECONDS).until(() -> testClient.getMessages().contains("ack"));
+            assertThat(
+                "the delayed message must not be sent with the immediate one",
+                testClient.getMessages(),
+                not(hasItem("update")));
+
+            waitAtMost(5, SECONDS).until(() -> testClient.getMessages().contains("update"));
+            assertThat(testClient.getMessages(), contains("ack", "update"));
+          } catch (Exception e) {
+            throw new RuntimeException(e);
+          }
+          return null;
+        });
+  }
+
+  @Test
+  void messageStubMappingSendsAnActionWithZeroDelayImmediately() {
+    messageStubFor(
+        message()
+            .withName("Zero delay stub")
+            .withBody(equalTo("now"))
+            .willTriggerActions(sendMessage("immediate").onOriginatingChannel().withDelay(0)));
+
+    WebsocketTestClient testClient = new WebsocketTestClient();
+    String url = websocketUrl("/zero-delay");
+
+    String response = testClient.sendMessageAndWaitForResponse(url, "now");
+    assertThat(response, is("immediate"));
   }
 }
