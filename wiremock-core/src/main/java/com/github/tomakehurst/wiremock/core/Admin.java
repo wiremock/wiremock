@@ -29,6 +29,7 @@ import com.github.tomakehurst.wiremock.recording.RecordSpec;
 import com.github.tomakehurst.wiremock.recording.RecordSpecBuilder;
 import com.github.tomakehurst.wiremock.recording.RecordingStatusResult;
 import com.github.tomakehurst.wiremock.recording.SnapshotRecordResult;
+import com.github.tomakehurst.wiremock.stubbing.DerivedStubLayers;
 import com.github.tomakehurst.wiremock.stubbing.StubImport;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import com.github.tomakehurst.wiremock.verification.*;
@@ -128,6 +129,29 @@ public interface Admin {
   void importStubs(StubImport stubImport);
 
   void removeStubMappings(List<StubMapping> stubMappings);
+
+  default RemoveStubMappingsResult removeStubMappingsSkippingDerived(
+      List<StubMapping> stubMappings) {
+    removeStubMappings(stubMappings);
+    return RemoveStubMappingsResult.NONE_SKIPPED;
+  }
+
+  default RemoveStubMappingsResult removeStubsByMetadataSkippingDerived(
+      StringValuePattern pattern) {
+    removeStubsByMetadata(pattern);
+    return RemoveStubMappingsResult.NONE_SKIPPED;
+  }
+
+  default RemoveStubMappingsResult removeMessageStubsByMetadataSkippingDerived(
+      StringValuePattern pattern) {
+    removeMessageStubsByMetadata(pattern);
+    return RemoveStubMappingsResult.NONE_SKIPPED;
+  }
+
+  default DerivedStubLayers getDerivedStubLayers() {
+    throw new UnsupportedOperationException(
+        "Derived stub layers are not available via " + getClass().getSimpleName());
+  }
 
   GetGlobalSettingsResult getGlobalSettings();
 

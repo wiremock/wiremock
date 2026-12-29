@@ -67,6 +67,7 @@ public class StoreBackedStubMappings implements StubMappings {
   protected final List<StubLifecycleListener> stubLifecycleListeners;
   protected final Map<String, ServeEventListener> serveEventListeners;
   private final MappingsSaver mappingsSaver;
+  protected final InMemoryDerivedStubLayers derivedStubLayers;
 
   public StoreBackedStubMappings(
       StubMappingStore store,
@@ -78,6 +79,30 @@ public class StoreBackedStubMappings implements StubMappings {
       List<StubLifecycleListener> stubLifecycleListeners,
       Map<String, ServeEventListener> serveEventListeners,
       MappingsSaver mappingsSaver) {
+    this(
+        store,
+        scenarios,
+        customMatchers,
+        transformers,
+        v2transformers,
+        filesBlobStore,
+        stubLifecycleListeners,
+        serveEventListeners,
+        mappingsSaver,
+        new InMemoryDerivedStubLayers(scenarios));
+  }
+
+  public StoreBackedStubMappings(
+      StubMappingStore store,
+      Scenarios scenarios,
+      Map<String, RequestMatcherExtension> customMatchers,
+      @SuppressWarnings("deprecation") Map<String, ResponseDefinitionTransformer> transformers,
+      Map<String, ResponseDefinitionTransformerV2> v2transformers,
+      BlobStore filesBlobStore,
+      List<StubLifecycleListener> stubLifecycleListeners,
+      Map<String, ServeEventListener> serveEventListeners,
+      MappingsSaver mappingsSaver,
+      InMemoryDerivedStubLayers derivedStubLayers) {
     this.store = store;
     this.scenarios = scenarios;
     this.customMatchers = customMatchers;
@@ -87,6 +112,7 @@ public class StoreBackedStubMappings implements StubMappings {
     this.stubLifecycleListeners = stubLifecycleListeners;
     this.serveEventListeners = serveEventListeners;
     this.mappingsSaver = mappingsSaver;
+    this.derivedStubLayers = derivedStubLayers;
   }
 
   @Override
@@ -104,8 +130,7 @@ public class StoreBackedStubMappings implements StubMappings {
     // matching no scenario never pay for it.
     final Lazy<ScenarioSnapshot> scenarioSnapshot = lazy(scenarios::snapshot);
     StubMapping matchingStub =
-        store
-            .findAllMatchingRequest(request, customMatchers, subEvents::add)
+        findAllMatchingRequest(request, subEvents::add)
             .filter(
                 stubMapping ->
                     stubMapping.isIndependentOfScenarioState()
@@ -138,6 +163,32 @@ public class StoreBackedStubMappings implements StubMappings {
     responseDefinition = transformed.b;
 
     return serveEvent.withResponseDefinition(copyOf(responseDefinition));
+  }
+
+  private Stream<StubMapping> findAllMatchingRequest(
+      Request request, Consumer<SubEvent> subEventConsumer) {
+    Stream<StubMapping> persisted =
+        store.findAllMatchingRequest(request, customMatchers, subEventConsumer);
+    if (!derivedStubLayers.hasStubMappings()) {
+      return persisted;
+    }
+
+    return InMemoryDerivedStubLayers.mergeByPriority(
+        persisted,
+        derivedStubLayers.findAllMatchingRequest(request, customMatchers, subEventConsumer));
+  }
+
+  private void rejectIfDerived(UUID id) {
+    derivedStubLayers
+        .sourceOfStubMapping(id)
+        .ifPresent(
+            source -> {
+              throw new DerivedStubException(source);
+            });
+  }
+
+  private void rejectIfAnyDerived(List<StubMapping> stubMappings) {
+    stubMappings.forEach(stubMapping -> rejectIfDerived(stubMapping.getId()));
   }
 
   private ResponseDefinition applyV1Transformations(
@@ -186,6 +237,8 @@ public class StoreBackedStubMappings implements StubMappings {
 
   @Override
   public StubMapping addMapping(StubMapping mapping) {
+    rejectIfDerived(mapping.getId());
+
     if (store.get(mapping.getId()).isPresent()) {
       String msg =
           "ID of the provided stub mapping '"
@@ -224,6 +277,8 @@ public class StoreBackedStubMappings implements StubMappings {
 
   @Override
   public StubMapping removeMapping(StubMapping mapping) {
+    rejectIfDerived(mapping.getId());
+
     for (StubLifecycleListener listener : stubLifecycleListeners) {
       listener.beforeStubRemoved(mapping);
     }
@@ -242,7 +297,12 @@ public class StoreBackedStubMappings implements StubMappings {
   }
 
   @Override
-  public List<StubMapping> removeMappings(List<StubMapping> toRemove) {
+  public List<StubMapping> removeMappings(List<StubMapping> requestedToRemove) {
+    List<StubMapping> toRemove =
+        requestedToRemove.stream()
+            .filter(stub -> !derivedStubLayers.isDerivedStubMapping(stub.getId()))
+            .toList();
+
     List<StubMappingToAlter> toAlterStubs =
         toRemove.stream().<StubMappingToAlter>map(RemoveStubMapping::new).toList();
 
@@ -262,6 +322,8 @@ public class StoreBackedStubMappings implements StubMappings {
 
   @Override
   public StubMapping editMapping(StubMapping stubMapping) {
+    rejectIfDerived(stubMapping.getId());
+
     final Optional<StubMapping> optionalExistingMapping = store.get(stubMapping.getId());
 
     if (optionalExistingMapping.isEmpty()) {
@@ -321,14 +383,16 @@ public class StoreBackedStubMappings implements StubMappings {
 
   @Override
   public List<StubMapping> updateMappings(List<StubMapping> toInsert) {
+    rejectIfAnyDerived(toInsert);
     return updateMappings(toInsert, List.of(), this::save);
   }
 
   @Override
   public List<StubMapping> setAllMappings(List<StubMapping> stubMappings) {
+    rejectIfAnyDerived(stubMappings);
     Set<UUID> ids = stubMappings.stream().map(StubMapping::getId).collect(Collectors.toSet());
     List<StubMapping> toRemove =
-        getAll().stream().filter(mapping -> !ids.contains(mapping.getId())).toList();
+        store.getAll().filter(mapping -> !ids.contains(mapping.getId())).toList();
     return updateMappings(stubMappings, toRemove, this::setAll);
   }
 
@@ -437,6 +501,7 @@ public class StoreBackedStubMappings implements StubMappings {
 
     store.clear();
     scenarios.clear();
+    derivedStubLayers.registerScenarios();
 
     for (StubLifecycleListener listener : stubLifecycleListeners) {
       listener.afterStubsReset();
@@ -456,12 +521,18 @@ public class StoreBackedStubMappings implements StubMappings {
 
   @Override
   public List<StubMapping> getAll() {
-    return store.getAll().collect(toList());
+    return allStubMappings().collect(toList());
+  }
+
+  private Stream<StubMapping> allStubMappings() {
+    return derivedStubLayers.hasStubMappings()
+        ? Stream.concat(store.getAll(), derivedStubLayers.getStubMappings().stream())
+        : store.getAll();
   }
 
   @Override
   public Optional<StubMapping> get(final UUID id) {
-    return store.get(id);
+    return store.get(id).or(() -> derivedStubLayers.getStubMapping(id));
   }
 
   @Override
@@ -471,8 +542,7 @@ public class StoreBackedStubMappings implements StubMappings {
 
   @Override
   public List<StubMapping> findByMetadata(final StringValuePattern pattern) {
-    return store
-        .getAll()
+    return allStubMappings()
         .filter(
             stubMapping -> {
               String metadataJson = Json.write(stubMapping.getMetadata());
