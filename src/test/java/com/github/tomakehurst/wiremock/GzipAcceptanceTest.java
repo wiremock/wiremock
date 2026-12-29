@@ -114,6 +114,38 @@ public class GzipAcceptanceTest {
   }
 
   @Nested
+  class EtagPreservation extends AcceptanceTestBase {
+
+    @Test
+    public void preservesStubbedWeakEtagWhenResponseIsGzipped() {
+      wireMockServer.stubFor(
+          get(urlEqualTo("/etag-gzip-response"))
+              .willReturn(aResponse().withBody("body text").withHeader("ETag", "W/\"123\"")));
+
+      WireMockResponse response =
+          testClient.get("/etag-gzip-response", withHeader("Accept-Encoding", "gzip,deflate"));
+      assertThat(response.firstHeader("Content-Encoding"), is("gzip"));
+      assertThat(response.firstHeader("ETag"), is("W/\"123\""));
+
+      String plainText = unGzipToString(response.binaryContent());
+      assertThat(plainText, is("body text"));
+    }
+
+    @Test
+    public void preservesStubbedStrongEtagWhenResponseIsGzipped() {
+      wireMockServer.stubFor(
+          get(urlEqualTo("/etag-gzip-response-strong"))
+              .willReturn(aResponse().withBody("body text").withHeader("ETag", "\"123\"")));
+
+      WireMockResponse response =
+          testClient.get(
+              "/etag-gzip-response-strong", withHeader("Accept-Encoding", "gzip,deflate"));
+      assertThat(response.firstHeader("Content-Encoding"), is("gzip"));
+      assertThat(response.firstHeader("ETag"), is("\"123\""));
+    }
+  }
+
+  @Nested
   class NoChunkedTransferEncoding {
 
     @RegisterExtension
