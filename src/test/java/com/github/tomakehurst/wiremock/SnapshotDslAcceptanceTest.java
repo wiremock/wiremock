@@ -264,6 +264,33 @@ public class SnapshotDslAcceptanceTest extends AcceptanceTestBase {
   }
 
   @Test
+  void snapshotsKeepTheUrlOfEachRetainedRequestWhenMatchersAreEquivalent() {
+    String first = "/lookup?%24page=1&size=10";
+    String last = "/lookup?size=10&$page=1";
+    client.get(first);
+    client.get(last);
+
+    List<StubMapping> scenario = snapshotRecord();
+    assertThat(scenario.size(), is(2));
+    assertThat(scenario, everyItem(WireMatchers.isInAScenario()));
+    assertThat(scenario.get(1).getRequiredScenarioState(), is(Scenario.STARTED));
+    assertThat(originatingUrl(scenario.get(1)), is(proxyingService.baseUrl() + first));
+    assertThat(originatingUrl(scenario.get(0)), is(proxyingService.baseUrl() + last));
+
+    List<StubMapping> deduplicated = snapshotRecord(recordSpec().ignoreRepeatRequests());
+    assertThat(deduplicated.size(), is(1));
+    assertThat(originatingUrl(deduplicated.get(0)), is(proxyingService.baseUrl() + last));
+  }
+
+  private static String originatingUrl(StubMapping mapping) {
+    return mapping
+        .getMetadata()
+        .getMetadata("wiremock")
+        .getMetadata("originatingRequest")
+        .getString("absoluteUrl");
+  }
+
+  @Test
   public void buildsAScenarioForRepeatedIdenticalRequests() {
     targetService.stubFor(get("/stateful").willReturn(ok("One")));
     client.get("/stateful");
@@ -315,6 +342,16 @@ public class SnapshotDslAcceptanceTest extends AcceptanceTestBase {
 
     assertThat(
         mappings.get(0).getResponse().getHeaders().getHeader("X-Key").firstValue(), is("My value"));
+    StubMapping transformed = mappings.get(0);
+    assertThat(originatingUrl(transformed), is(proxyingService.baseUrl() + "/transform-this"));
+    assertThat(transformed.getMetadata().getBoolean("custom"), is(true));
+    assertThat(
+        transformed
+            .getMetadata()
+            .getMetadata("wiremock")
+            .getMetadata("originatingRequest")
+            .getString("label"),
+        is("transformed"));
   }
 
   @Test
@@ -440,7 +477,19 @@ public class SnapshotDslAcceptanceTest extends AcceptanceTestBase {
               .but()
               .withHeader(parameters.getString("headerKey"), parameters.getString("headerValue"))
               .build();
-      return stubMapping.transform(b -> b.setResponse(newResponse));
+      return stubMapping.transform(
+          b ->
+              b.setResponse(newResponse)
+                  .metadata(
+                      metadata ->
+                          metadata
+                              .attr("custom", true)
+                              .attr(
+                                  "wiremock",
+                                  system ->
+                                      system.attr(
+                                          "originatingRequest",
+                                          origin -> origin.attr("label", "transformed")))));
     }
 
     @Override
