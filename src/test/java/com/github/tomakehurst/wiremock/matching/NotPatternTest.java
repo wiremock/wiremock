@@ -16,6 +16,7 @@
 package com.github.tomakehurst.wiremock.matching;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.not;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -49,5 +50,17 @@ class NotPatternTest {
     boolean result = matchResult.isExactMatch();
 
     assertTrue(result);
+  }
+
+  @Test
+  void shouldCompareWrappedPatternInEqualsAndHashCode() {
+    StringValuePattern notEqualTo = not(equalTo("foo"));
+    StringValuePattern notContaining = not(containing("foo"));
+    StringValuePattern doubleNot = not(not(equalTo("foo")));
+
+    assertEquals(notEqualTo, not(equalTo("foo")));
+    assertEquals(notEqualTo.hashCode(), not(equalTo("foo")).hashCode());
+    assertNotEquals(notEqualTo, notContaining);
+    assertNotEquals(notEqualTo, doubleNot);
   }
 }

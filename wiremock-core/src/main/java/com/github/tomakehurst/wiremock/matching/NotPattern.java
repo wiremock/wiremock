@@ -16,6 +16,7 @@
 package com.github.tomakehurst.wiremock.matching;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.Objects;
 
 public class NotPattern extends StringValuePattern {
 
@@ -51,5 +52,19 @@ public class NotPattern extends StringValuePattern {
         return 1.0;
       }
     };
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) return true;
+    if (o == null || getClass() != o.getClass()) return false;
+    if (!super.equals(o)) return false;
+    NotPattern that = (NotPattern) o;
+    return Objects.equals(unexpectedPattern, that.unexpectedPattern);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(super.hashCode(), unexpectedPattern);
   }
 }
