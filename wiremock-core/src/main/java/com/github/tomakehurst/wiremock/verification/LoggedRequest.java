@@ -22,12 +22,14 @@ import static com.github.tomakehurst.wiremock.common.Urls.toQueryParameterMap;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.fasterxml.jackson.annotation.*;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.github.tomakehurst.wiremock.common.Dates;
 import com.github.tomakehurst.wiremock.common.Json;
 import com.github.tomakehurst.wiremock.common.entity.Entity;
 import com.github.tomakehurst.wiremock.common.entity.EntityMetadata;
 import com.github.tomakehurst.wiremock.common.url.PathParams;
 import com.github.tomakehurst.wiremock.http.*;
+import com.github.tomakehurst.wiremock.http.multipart.FileItemPartAdapter;
 import java.util.*;
 import java.util.function.Consumer;
 import org.jspecify.annotations.NonNull;
@@ -95,7 +97,8 @@ public class LoggedRequest implements Request {
       @JsonProperty("loggedDate") Date loggedDate,
       @JsonProperty("bodyAsBase64") String bodyAsBase64,
       @JsonProperty("body") String ignoredBodyOnlyUsedForBinding,
-      @JsonProperty("multiparts") Collection<Part> multiparts,
+      @JsonProperty("multiparts") @JsonDeserialize(contentAs = FileItemPartAdapter.class)
+          Collection<Part> multiparts,
       @JsonProperty("protocol") String protocol) {
     this(
         null,
@@ -358,7 +361,7 @@ public class LoggedRequest implements Request {
     return (multiparts != null && !multiparts.isEmpty());
   }
 
-  @JsonIgnore
+  @JsonProperty("multiparts")
   @Override
   public Collection<Part> getParts() {
     return multiparts;
