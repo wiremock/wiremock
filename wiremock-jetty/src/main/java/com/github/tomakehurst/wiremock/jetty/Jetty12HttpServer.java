@@ -459,13 +459,16 @@ public class Jetty12HttpServer extends JettyHttpServer {
 
   /**
    * Jetty unmounts jars when the context that mounted them stops, so a base resource inside a jar
-   * has to be mounted again when the context is restarted.
+   * has to be mounted again when the context is restarted. Each resource servlet then adds an alias
+   * check for the new mount, and the old checks keep the closed jar file systems in memory, so the
+   * alias checks are also reset to those the context had before its first start.
    */
   private static class BaseResourceRemounter implements LifeCycle.Listener {
 
     private final ServletContextHandler context;
     private final List<URI> uris;
     private Resource mounted;
+    private List<AliasCheck> aliasChecks;
     private boolean unmounted = false;
 
     BaseResourceRemounter(ServletContextHandler context) {
@@ -476,10 +479,14 @@ public class Jetty12HttpServer extends JettyHttpServer {
 
     @Override
     public void lifeCycleStarting(LifeCycle event) {
+      if (aliasChecks == null) {
+        aliasChecks = List.copyOf(context.getAliasChecks());
+      }
       boolean replacedBySubclass = context.getBaseResource() != mounted;
       if (unmounted && !replacedBySubclass) {
         mounted = ResourceFactory.of(context).newResource(uris);
         context.setBaseResource(mounted);
+        context.setAliasChecks(aliasChecks);
         unmounted = false;
       }
     }

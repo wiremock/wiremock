@@ -20,9 +20,14 @@ import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.Options;
+import com.github.tomakehurst.wiremock.http.AdminRequestHandler;
+import com.github.tomakehurst.wiremock.http.StubRequestHandler;
+import com.github.tomakehurst.wiremock.message.MessageStubRequestHandler;
 import com.github.tomakehurst.wiremock.testsupport.WireMockResponse;
 import com.github.tomakehurst.wiremock.testsupport.WireMockTestClient;
 import java.io.IOException;
@@ -33,6 +38,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
+import org.eclipse.jetty.ee11.servlet.ServletContextHandler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +57,7 @@ class ServerRestartAcceptanceTest {
   private ClassLoader originalContextClassLoader;
   private URLClassLoader assetsJarClassLoader;
   private WireMockServer wireMockServer;
+  private ServletContextHandler adminContext;
 
   @BeforeEach
   void createServerWithAssetsInJar() throws Exception {
@@ -59,7 +66,12 @@ class ServerRestartAcceptanceTest {
     assetsJarClassLoader = new URLClassLoader(new URL[] {assetsJar}, originalContextClassLoader);
 
     Thread.currentThread().setContextClassLoader(assetsJarClassLoader);
-    wireMockServer = new WireMockServer(wireMockConfig().dynamicPort().dynamicHttpsPort());
+    wireMockServer =
+        new WireMockServer(
+            wireMockConfig()
+                .dynamicPort()
+                .dynamicHttpsPort()
+                .httpServerFactory(AdminContextExposingHttpServer::new));
   }
 
   @AfterEach
@@ -97,6 +109,22 @@ class ServerRestartAcceptanceTest {
     assertServerWorks();
   }
 
+  @Test
+  void doesNotAddAdminAliasChecksOnRestart() {
+    wireMockServer.stubFor(get("/stubbed").willReturn(ok("still here")));
+    wireMockServer.start();
+    assertServerWorks();
+    int aliasChecks = adminContext.getAliasChecks().size();
+
+    for (int restart = 1; restart <= 3; restart++) {
+      wireMockServer.stop();
+      wireMockServer.start();
+      assertServerWorks();
+    }
+
+    assertThat(adminContext.getAliasChecks(), hasSize(aliasChecks));
+  }
+
   private void assertServerWorks() {
     WireMockTestClient client = new WireMockTestClient(wireMockServer.port());
 
@@ -122,5 +150,21 @@ class ServerRestartAcceptanceTest {
       jarOut.closeEntry();
     }
     return jar;
+  }
+
+  private class AdminContextExposingHttpServer extends CustomHttpServer {
+    AdminContextExposingHttpServer(
+        Options options,
+        AdminRequestHandler adminRequestHandler,
+        StubRequestHandler stubRequestHandler,
+        MessageStubRequestHandler messageStubRequestHandler) {
+      super(options, adminRequestHandler, stubRequestHandler, messageStubRequestHandler);
+    }
+
+    @Override
+    protected void decorateAdminServiceContextAfterConfig(
+        ServletContextHandler adminServiceContext) {
+      adminContext = adminServiceContext;
+    }
   }
 }
