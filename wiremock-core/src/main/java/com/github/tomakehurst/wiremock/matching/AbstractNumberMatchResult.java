@@ -32,8 +32,8 @@ public abstract class AbstractNumberMatchResult extends MatchResult {
   }
 
   private static double getShiftValue(double expectedDouble, double actualDouble) {
-    if (expectedDouble < 0.0 || actualDouble < 0.0) {
-      return min(expectedDouble, actualDouble);
+    if (expectedDouble <= 0.0 || actualDouble <= 0.0) {
+      return Math.abs(min(expectedDouble, actualDouble)) + 1.0;
     } else {
       return EXACT_MATCH;
     }
