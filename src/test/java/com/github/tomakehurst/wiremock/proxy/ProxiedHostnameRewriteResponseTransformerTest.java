@@ -261,6 +261,35 @@ class ProxiedHostnameRewriteResponseTransformerTest {
   }
 
   @Test
+  public void rewritesTheHostnameInBodyMislabelledAsGzip() {
+    initWithDefaultConfig();
+
+    String responseString = "{ \"link\": \"http://localhost:" + targetService.port() + "/other\" }";
+
+    target.register(
+        get(urlPathEqualTo("/json"))
+            .willReturn(
+                aResponse()
+                    .withBody(responseString)
+                    .withHeader("Content-Encoding", "gzip")
+                    .withHeader("Content-Type", "application/json")));
+
+    proxy.register(
+        any(anyUrl())
+            .willReturn(
+                aResponse()
+                    .withTransformers("proxied-hostname-rewrite")
+                    .proxiedFrom(targetServiceBaseUrl)));
+
+    WireMockResponse response = testClient.get("/json");
+
+    assertThat(response.content(), response.statusCode(), is(200));
+    assertThat(
+        Gzip.unGzipToString(response.binaryContent()),
+        is("{ \"link\": \"http://localhost:" + proxyingService.port() + "/other\" }"));
+  }
+
+  @Test
   public void rewritesThePortInGzippedBody() {
     initWithDefaultConfig();
 

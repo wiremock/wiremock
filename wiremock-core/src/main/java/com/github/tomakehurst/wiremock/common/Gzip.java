@@ -31,8 +31,8 @@ public class Gzip {
   private Gzip() {}
 
   public static byte[] unGzip(byte[] gzippedContent) {
-    if (gzippedContent.length == 0) {
-      return new byte[0];
+    if (!isGzipped(gzippedContent)) {
+      return gzippedContent;
     }
 
     try (GZIPInputStream gzipInputStream =
