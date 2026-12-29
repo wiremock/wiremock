@@ -120,4 +120,19 @@ public class EqualToNumberPatternTest {
     assertNotEquals(b, c);
     assertNotEquals(b.hashCode(), c.hashCode());
   }
+
+  @Test
+  public void calculatesMeaningfulDistanceForNegativeAndZeroValues() {
+    double farNegativeDistance = WireMock.equalToNumber(-1e50).match("1e50").getDistance();
+    double nearNegativeDistance = WireMock.equalToNumber(-5).match("-4").getDistance();
+    assertTrue(
+        farNegativeDistance > 0.5,
+        "Expected large distance for -1e50 vs 1e50, got " + farNegativeDistance);
+    assertTrue(farNegativeDistance > nearNegativeDistance);
+
+    double zeroNearDistance = WireMock.equalToNumber(0).match("0.01").getDistance();
+    assertTrue(
+        zeroNearDistance < 0.1,
+        "Expected small distance for 0 vs 0.01, got " + zeroNearDistance);
+  }
 }
