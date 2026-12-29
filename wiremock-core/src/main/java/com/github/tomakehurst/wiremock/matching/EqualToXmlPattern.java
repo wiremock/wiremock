@@ -270,6 +270,11 @@ public class EqualToXmlPattern extends StringValuePattern {
     try {
       factory.setFeature("http://apache.org/xml/features/include-comments", false);
       factory.setFeature("http://xml.org/sax/features/namespaces", namespaceAware);
+      // The expected XML is parsed once here and shared between requests, and matching reads it
+      // through cloneNode. With the JDK parser's default deferred DOM that first read expands
+      // nodes in place, so concurrent first matches can corrupt the shared document. Build it
+      // fully up front so reads can safely happen concurrently.
+      factory.setFeature("http://apache.org/xml/features/dom/defer-node-expansion", false);
     } catch (ParserConfigurationException e) {
       throwUnchecked(e);
     }
