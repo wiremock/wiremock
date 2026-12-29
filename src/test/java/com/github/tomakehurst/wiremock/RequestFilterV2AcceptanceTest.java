@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2019-2024 Thomas Akehurst
+ * Copyright (C) 2019-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@ import static com.github.tomakehurst.wiremock.testsupport.TestHttpHeader.withHea
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 
+import com.github.tomakehurst.wiremock.admin.model.ServeEventQuery;
 import com.github.tomakehurst.wiremock.extension.Extension;
 import com.github.tomakehurst.wiremock.extension.requestfilter.*;
 import com.github.tomakehurst.wiremock.http.HttpHeader;
@@ -65,6 +66,22 @@ public class RequestFilterV2AcceptanceTest {
 
     WireMockResponse bad = client.get(url);
     assertThat(bad.statusCode(), is(401));
+  }
+
+  @Test
+  void canQueryServeEventsByStubAfterAFilterStopsARequest() {
+    initialise(new StubAuthenticatingFilter());
+    var stubMapping = wm.stubFor(get(url).willReturn(ok()));
+
+    assertThat(client.get(url).statusCode(), is(401));
+    assertThat(client.get(url, withHeader("Authorization", "Token 123")).statusCode(), is(200));
+
+    var events = wm.getServeEvents(ServeEventQuery.forStubMapping(stubMapping)).getServeEvents();
+
+    assertThat(events.size(), is(1));
+    assertThat(events.get(0).getStubMapping().getId(), is(stubMapping.getId()));
+    assertThat(
+        client.get("/__admin/requests?matchingStub=" + stubMapping.getId()).statusCode(), is(200));
   }
 
   @Test
