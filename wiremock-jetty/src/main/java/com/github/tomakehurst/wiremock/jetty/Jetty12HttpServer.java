@@ -354,10 +354,18 @@ public class Jetty12HttpServer extends JettyHttpServer {
         WireMockHandlerDispatchingServlet.SHOULD_FORWARD_TO_FILES_CONTEXT, "true");
 
     if (asynchronousResponseSettings.isEnabled()) {
-      scheduledExecutorService = newScheduledThreadPool(asynchronousResponseSettings.getThreads());
-      mockServiceContext.setAttribute(
-          WireMockHandlerDispatchingServlet.ASYNCHRONOUS_RESPONSE_EXECUTOR,
-          scheduledExecutorService);
+      // stop() shuts the executor down, so each start needs a new one
+      mockServiceContext.addEventListener(
+          new LifeCycle.Listener() {
+            @Override
+            public void lifeCycleStarting(LifeCycle event) {
+              scheduledExecutorService =
+                  newScheduledThreadPool(asynchronousResponseSettings.getThreads());
+              mockServiceContext.setAttribute(
+                  WireMockHandlerDispatchingServlet.ASYNCHRONOUS_RESPONSE_EXECUTOR,
+                  scheduledExecutorService);
+            }
+          });
     }
 
     servletHolder.getRegistration().setMultipartConfig(buildMultipartRequestConfigurer().build());
