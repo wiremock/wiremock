@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2025 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -82,6 +82,40 @@ public class NearMissCalculatorTest {
     assertThat(nearest.get(0).getStubMapping().getRequest().getUrl(), is("/righ"));
     assertThat(nearest.get(1).getStubMapping().getRequest().getUrl(), is("/rig"));
     assertThat(nearest.get(2).getStubMapping().getRequest().getUrl(), is("/almost-right"));
+  }
+
+  @Test
+  public void keepsTheFirstTwoTiedStubsWhenABetterMatchArrivesLast() {
+    givenStubMappings(
+        get(urlEqualTo("/items/1")).willReturn(ok()),
+        get(urlEqualTo("/items/2")).willReturn(ok()),
+        get(urlEqualTo("/items/3")).willReturn(ok()),
+        get(urlEqualTo("/items/4")).willReturn(ok()),
+        get(urlEqualTo("/items/0")).willReturn(ok()));
+
+    List<NearMiss> nearest =
+        nearMissCalculator.findNearestTo(
+            mockRequest().method(GET).url("/items/0").asLoggedRequest());
+
+    assertThat(
+        nearest.stream().map(miss -> miss.getStubMapping().getRequest().getUrl()).toList(),
+        is(List.of("/items/0", "/items/1", "/items/2")));
+  }
+
+  @Test
+  public void keepsJournalOrderForRequestsTiedAtTheCutoff() {
+    givenRequests(
+        mockRequest().method(GET).url("/items/1"),
+        mockRequest().method(GET).url("/items/2"),
+        mockRequest().method(GET).url("/items/3"),
+        mockRequest().method(GET).url("/items/4"));
+
+    List<NearMiss> nearest =
+        nearMissCalculator.findNearestTo(newRequestPattern(GET, urlEqualTo("/items/0")).build());
+
+    assertThat(
+        nearest.stream().map(miss -> miss.getRequest().getUrl()).toList(),
+        is(List.of("/items/1", "/items/2", "/items/3")));
   }
 
   @Test

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2025 Thomas Akehurst
+ * Copyright (C) 2016-2026 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,17 +15,15 @@
  */
 package com.github.tomakehurst.wiremock.verification;
 
-import static java.lang.Math.min;
-
 import com.github.tomakehurst.wiremock.matching.MatchResult;
 import com.github.tomakehurst.wiremock.matching.MemoizingMatchResult;
 import com.github.tomakehurst.wiremock.matching.RequestMatcherExtension;
 import com.github.tomakehurst.wiremock.matching.RequestPattern;
 import com.github.tomakehurst.wiremock.stubbing.*;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 public class NearMissCalculator {
 
@@ -55,20 +53,14 @@ public class NearMissCalculator {
   }
 
   public List<NearMiss> findNearestTo(final LoggedRequest request) {
-    List<StubMapping> allMappings = stubMappings.getAll();
-
-    return sortAndTruncate(
-        allMappings.stream()
-            .map(
-                stubMapping -> {
-                  MatchResult matchResult =
-                      new MemoizingMatchResult(
-                          stubMapping.getRequest().match(request, customMatchers));
-                  String actualScenarioState = getScenarioStateOrNull(stubMapping);
-                  return new NearMiss(request, stubMapping, matchResult, actualScenarioState);
-                })
-            .collect(Collectors.toList()),
-        allMappings.size());
+    List<NearMiss> nearest = new ArrayList<>(NEAR_MISS_COUNT);
+    for (StubMapping stubMapping : stubMappings.getAll()) {
+      MatchResult matchResult =
+          new MemoizingMatchResult(stubMapping.getRequest().match(request, customMatchers));
+      String actualScenarioState = getScenarioStateOrNull(stubMapping);
+      retainNearest(nearest, new NearMiss(request, stubMapping, matchResult, actualScenarioState));
+    }
+    return nearest;
   }
 
   private String getScenarioStateOrNull(StubMapping stubMapping) {
@@ -81,22 +73,30 @@ public class NearMissCalculator {
   }
 
   public List<NearMiss> findNearestTo(final RequestPattern requestPattern) {
-    List<ServeEvent> serveEvents = requestJournal.getAllServeEvents();
-    return sortAndTruncate(
-        serveEvents.stream()
-            .map(
-                serveEvent -> {
-                  MatchResult matchResult =
-                      new MemoizingMatchResult(
-                          requestPattern.match(serveEvent.getRequest(), customMatchers));
-                  return new NearMiss(serveEvent.getRequest(), requestPattern, matchResult);
-                })
-            .collect(Collectors.toList()),
-        serveEvents.size());
+    List<NearMiss> nearest = new ArrayList<>(NEAR_MISS_COUNT);
+    for (ServeEvent event : requestJournal.getAllServeEvents()) {
+      LoggedRequest request = event.getRequest();
+      MatchResult matchResult =
+          new MemoizingMatchResult(requestPattern.match(request, customMatchers));
+      retainNearest(nearest, new NearMiss(request, requestPattern, matchResult));
+    }
+    return nearest;
   }
 
-  private static List<NearMiss> sortAndTruncate(List<NearMiss> nearMisses, int originalSize) {
-    nearMisses.sort(NEAR_MISS_ASCENDING_COMPARATOR);
-    return nearMisses.subList(0, min(NEAR_MISS_COUNT, originalSize));
+  private static void retainNearest(List<NearMiss> nearest, NearMiss candidate) {
+    // Insert after equal distances to preserve encounter order, including ties at the cutoff.
+    int index = nearest.size();
+    while (index > 0
+        && NEAR_MISS_ASCENDING_COMPARATOR.compare(candidate, nearest.get(index - 1)) < 0) {
+      index--;
+    }
+    if (index == NEAR_MISS_COUNT) {
+      return;
+    }
+
+    if (nearest.size() == NEAR_MISS_COUNT) {
+      nearest.remove(NEAR_MISS_COUNT - 1);
+    }
+    nearest.add(index, candidate);
   }
 }
