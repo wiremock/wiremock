@@ -58,8 +58,9 @@ public class MathsHelper extends HandlebarsHelper<Object> {
       throw new ArithmeticException("/ by zero");
     }
     BigDecimal quotient = left.divide(right, DIVISION_PRECISION);
-    // Keeps at least the scale of the left operand, so 10 / 0.5 still yields 20 and not 2E+1
-    return quotient.scale() < left.scale() ? quotient.setScale(left.scale()) : quotient;
+    // Keeps at least the scale of the left operand, so 10 / 0.5 still yields 20 and not 2E+1,
+    // and large whole results keep all their digits
+    return quotient.scale() < left.scale() ? left.divide(right, RoundingMode.HALF_UP) : quotient;
   }
 
   private static BigDecimal coerceToBigDecimal(Object value) {

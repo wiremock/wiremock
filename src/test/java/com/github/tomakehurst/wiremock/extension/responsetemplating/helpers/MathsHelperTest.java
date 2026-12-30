@@ -108,6 +108,13 @@ public class MathsHelperTest extends HandlebarsHelperTestBase {
   }
 
   @Test
+  public void dividesLargeIntegersExactly() throws Exception {
+    assertThat(renderHelperValue(helper, 1767052800123456780L, "/", 10), is(176705280012345678L));
+    assertThat(renderHelperValue(helper, 1767052800123456789L, "/", 100), is(17670528001234568L));
+    assertThat(renderHelperValue(helper, 12345678901234567L, "/", 1), is(12345678901234567L));
+  }
+
+  @Test
   public void dividesByADecimal() throws Exception {
     assertThat(renderHelperValue(helper, 10, "/", 0.5), is(20));
     assertThat(renderHelperValue(helper, 1.0, "/", 3), is(0.3333333333333333));
