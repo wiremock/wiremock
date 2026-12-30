@@ -30,6 +30,9 @@ public class InMemoryRequestJournalStore implements RequestJournalStore {
   private final Deque<UUID> deque = new ConcurrentLinkedDeque<>();
   private final Map<UUID, ServeEvent> serveEvents = new ConcurrentHashMap<>();
 
+  // Bounded journals count receipts, including duplicate IDs, without walking the deque.
+  private long entryCount;
+
   public InMemoryRequestJournalStore(@Nullable Integer maxEntries) {
     if (maxEntries != null && maxEntries < 0) {
       throw new IllegalArgumentException(
@@ -40,26 +43,38 @@ public class InMemoryRequestJournalStore implements RequestJournalStore {
 
   @Override
   public void add(ServeEvent event) {
-    serveEvents.put(event.getId(), event);
-    deque.addFirst(event.getId());
-    evictExcess();
+    if (maxEntries == null) {
+      record(event);
+      return;
+    }
+
+    // Check the limit and evict under the same lock as other membership changes.
+    // Reads and request completions can still proceed concurrently.
+    synchronized (this) {
+      record(event);
+      entryCount++;
+      if (entryCount <= maxEntries) {
+        return;
+      }
+
+      UUID oldest = deque.removeLast();
+      // Only look for another occurrence if the journal contains repeated IDs.
+      if (entryCount == serveEvents.size() || !deque.contains(oldest)) {
+        serveEvents.remove(oldest);
+      }
+      entryCount--;
+    }
+  }
+
+  private void record(ServeEvent event) {
+    UUID id = event.getId();
+    serveEvents.put(id, event);
+    deque.addFirst(id);
   }
 
   @Override
   public Stream<ServeEvent> getAll() {
     return deque.stream().map(serveEvents::get).filter(Objects::nonNull);
-  }
-
-  private void evictExcess() {
-    if (maxEntries == null) return;
-
-    while (deque.size() > maxEntries) {
-      final UUID id = deque.pollLast();
-      if (id == null) {
-        break;
-      }
-      serveEvents.remove(id);
-    }
   }
 
   @Override
@@ -74,21 +89,23 @@ public class InMemoryRequestJournalStore implements RequestJournalStore {
 
   @Override
   public void put(UUID id, ServeEvent event) {
-    if (deque.contains(id)) {
-      serveEvents.put(id, event);
-    }
+    // A request can finish after its journal entry has been removed.
+    serveEvents.replace(id, event);
   }
 
   @Override
-  @SuppressWarnings("ModifySourceCollectionInStream")
-  public void remove(UUID id) {
-    deque.stream().filter(eventId -> eventId.equals(id)).forEach(deque::remove);
+  public synchronized void remove(UUID id) {
+    boolean removed = deque.removeIf(id::equals);
+    if (removed && maxEntries != null) {
+      entryCount = deque.size();
+    }
     serveEvents.remove(id);
   }
 
   @Override
-  public void clear() {
+  public synchronized void clear() {
     deque.clear();
     serveEvents.clear();
+    entryCount = 0;
   }
 }
