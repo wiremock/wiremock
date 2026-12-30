@@ -1163,6 +1163,7 @@ public class ResponseTemplateTransformerTest {
     assertThat(transform("{{math 4 '-' 2}}"), is("2"));
     assertThat(transform("{{math 2 '*' 3}}"), is("6"));
     assertThat(transform("{{math 8 '/' 2}}"), is("4"));
+    assertThat(transform("{{math 10 '/' 4}}"), is("2.5"));
     assertThat(transform("{{math 10 '%' 3}}"), is("1"));
   }
 
