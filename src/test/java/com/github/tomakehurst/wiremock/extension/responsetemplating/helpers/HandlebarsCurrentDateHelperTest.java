@@ -169,6 +169,49 @@ public class HandlebarsCurrentDateHelperTest {
     assertThat(body, is("2018-05-04T10:11:12Z"));
   }
 
+  @Test
+  public void adjustsParsedDateToSpecifiedTimezone() {
+    final ResponseDefinition responseDefinition =
+        transform(
+            transformer,
+            mockRequest().url("/parsed-date"),
+            aResponse()
+                .withBody(
+                    "{{date (parseDate '2024-06-01T12:00:00Z') timezone='Australia/Sydney'}}"));
+
+    String body = responseDefinition.getBody().trim();
+    assertThat(body, is("2024-06-01T22:00:00+10:00"));
+  }
+
+  @Test
+  public void adjustsParsedDateWithCustomFormatToSpecifiedTimezone() {
+    final ResponseDefinition responseDefinition =
+        transform(
+            transformer,
+            mockRequest().url("/parsed-date"),
+            aResponse()
+                .withBody(
+                    "{{date (parseDate '2024-06-01T12:00:00Z') timezone='Australia/Sydney'"
+                        + " format='yyyy-MM-dd HH:mm'}}"));
+
+    String body = responseDefinition.getBody().trim();
+    assertThat(body, is("2024-06-01 22:00"));
+  }
+
+  @Test
+  public void keepsTimezoneOfParsedDateWhenNoneSpecified() {
+    final ResponseDefinition responseDefinition =
+        transform(
+            transformer,
+            mockRequest().url("/parsed-date"),
+            aResponse()
+                .withBody(
+                    "{{date (parseDate '2024-06-01T12:00:00+02:00') format='yyyy-MM-dd HH:mm'}}"));
+
+    String body = responseDefinition.getBody().trim();
+    assertThat(body, is("2024-06-01 12:00"));
+  }
+
   private Object render(Map<String, Object> optionsHash) throws IOException {
     return render(null, optionsHash);
   }

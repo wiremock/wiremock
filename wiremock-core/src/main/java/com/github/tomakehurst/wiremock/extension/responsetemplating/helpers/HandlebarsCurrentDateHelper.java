@@ -30,15 +30,13 @@ public class HandlebarsCurrentDateHelper extends HandlebarsHelper<Date> {
     String offset = options.hash("offset", null);
     String timezone = options.hash("timezone", null);
 
-    ZoneId zoneId;
-    Date date;
+    Date date = context != null ? context : new Date();
 
-    if (context instanceof RenderableDate renderableDate) {
-      date = context;
+    ZoneId zoneId = null;
+    if (timezone != null) {
+      zoneId = ZoneId.of(timezone);
+    } else if (context instanceof RenderableDate renderableDate) {
       zoneId = renderableDate.getTimezone();
-    } else {
-      date = context != null ? context : new Date();
-      zoneId = timezone != null ? ZoneId.of(timezone) : null;
     }
 
     if (offset != null) {
