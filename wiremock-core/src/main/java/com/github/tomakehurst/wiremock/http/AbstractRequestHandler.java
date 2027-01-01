@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2026 Thomas Akehurst
+ * Copyright (C) 2011-2027 Thomas Akehurst
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,13 +22,13 @@ import com.github.tomakehurst.wiremock.common.DataTruncationSettings;
 import com.github.tomakehurst.wiremock.common.RequestCache;
 import com.github.tomakehurst.wiremock.extension.requestfilter.*;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public abstract class AbstractRequestHandler implements RequestHandler, RequestEventSource {
 
-  protected List<RequestListener> listeners = new ArrayList<>();
+  protected List<RequestListener> listeners = new CopyOnWriteArrayList<>();
   protected final ResponseRenderer responseRenderer;
   protected final FilterProcessor filterProcessor;
 
